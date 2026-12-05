@@ -1,0 +1,1252 @@
+'use client';
+
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import Link from 'next/link';
+import {
+  Search, Paperclip, Smile, Send, Plus, CheckCheck, FileText, X
+} from 'lucide-react';
+import EmojiPicker from 'emoji-picker-react';
+import GatewayConnectionStatus from '@/components/whatsapp-api/GatewayConnectionStatus';
+import GatewaySetup from '@/components/whatsapp-api/GatewaySetup';
+import GatewayMessageList from '@/components/whatsapp-api/GatewayMessageList';
+import { useApp } from '@/context/AppContext';
+import UserDetailsDrawer from '@/components/UserDetailsDrawer';
+import LeadDetailsDrawer from '@/components/LeadDetailsDrawer';
+import ConfirmModal from '@/components/ConfirmModal';
+
+function formatShortTime(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function normalizePhone(val) {
+  return String(val || '').replace(/[^0-9]/g, '');
+}
+
+export default function WhatsAppWebApiMessenger() {
+  const { user, permissions } = useApp();
+  const isAdmin = user?.role === 'admin';
+  const hasGatewayAccess =
+    isAdmin ||
+    !permissions ||
+    permissions.length === 0 ||
+    permissions.some((p) => (p.path === '/whatsapp-web-api' || p.href === '/whatsapp-web-api') && p.can_view);
+
+  // ─── Gateway Connection State ──────────────────────────────────────────
+  const [status, setStatus] = useState('Initializing');
+  const [qrDataUrl, setQrDataUrl] = useState(null);
+  const [gatewayPhone, setGatewayPhone] = useState(null);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [gatewayConfig, setGatewayConfig] = useState(null);
+
+  // ─── Contacts / Conversations ──────────────────────────────────────────
+  const [conversations, setConversations] = useState([]);
+  const [activeChatId, setActiveChatId] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // ─── Input & Message State ─────────────────────────────────────────────
+  const [messageText, setMessageText] = useState('');
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [sendingMessage, setSendingMessage] = useState(false);
+  const [replyingTo, setReplyingTo] = useState(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
+  const [pendingFile, setPendingFile] = useState(null);
+  const [messageToDelete, setMessageToDelete] = useState(null);
+
+  // ─── Contact Info & Templates ──────────────────────────────────────────
+  const [showContactInfo, setShowContactInfo] = useState(false);
+  const [showTemplateModal, setShowTemplateModal] = useState(false);
+  const [gatewayTemplates, setGatewayTemplates] = useState([]);
+  const [selectedTemplate, setSelectedTemplate] = useState(null);
+  const [templateVars, setTemplateVars] = useState({});
+
+  // ─── Drawers ───────────────────────────────────────────────────────────
+  const [viewingUserId, setViewingUserId] = useState(null);
+  const [isUserDrawerOpen, setIsUserDrawerOpen] = useState(false);
+  const [viewingEnquiry, setViewingEnquiry] = useState(null);
+  const [isLeadDrawerOpen, setIsLeadDrawerOpen] = useState(false);
+
+  const fileInputRef = useRef(null);
+  const emojiPickerRef = useRef(null);
+  const activeContact = conversations.find((c) => c.id === activeChatId) || null;
+  const activeChatIdRef = useRef(null);
+
+  useEffect(() => {
+    activeChatIdRef.current = activeChatId;
+    setHasMore(true);
+    setLoadingMore(false);
+  }, [activeChatId]);
+
+  const handleViewLead = async (rawId) => {
+    if (!rawId) return;
+    const numericId = String(rawId).includes('/')
+      ? String(rawId).split('/').pop().replace(/^0+/, '')
+      : rawId;
+    try {
+      const res = await fetch(`/api/enquiries/${numericId}`);
+      if (res.ok) {
+        const data = await res.json();
+        setViewingEnquiry(data);
+        setIsLeadDrawerOpen(true);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  // ─── Close emoji picker on outside click ───────────────────────────────
+  useEffect(() => {
+    const onClick = (e) => {
+      if (emojiPickerRef.current && !emojiPickerRef.current.contains(e.target)) {
+        setShowEmojiPicker(false);
+      }
+    };
+    document.addEventListener('mousedown', onClick);
+    return () => document.removeEventListener('mousedown', onClick);
+  }, []);
+
+  // ─── Poll Gateway Status & QR ──────────────────────────────────────────
+  const fetchGatewayStatus = useCallback(async (autoConnect = false) => {
+    try {
+      const res = await fetch(`/api/whatsapp-gateway/status${autoConnect ? '?autoConnect=1' : ''}`);
+      const json = await res.json();
+      if (!res.ok || json.success === false) {
+        setStatus('Not Connected');
+        setQrDataUrl(null);
+        setErrorMsg(json?.error?.message || 'Unable to connect to WhatsApp gateway.');
+        return;
+      }
+
+      const d = json.data || {};
+      setErrorMsg('');
+      setGatewayPhone(d.phone || null);
+
+      if (d.status === 'connected') {
+        setStatus('Connected');
+        setQrDataUrl(null);
+      } else if (d.status === 'qr' && d.qr) {
+        setStatus('QR Code Required');
+        setQrDataUrl(d.qr);
+      } else if (d.status === 'connecting') {
+        setStatus('Initializing');
+        setQrDataUrl(null);
+      } else {
+        setStatus('Not Connected');
+        setQrDataUrl(null);
+      }
+    } catch (err) {
+      setStatus('Not Connected');
+      setQrDataUrl(null);
+      setErrorMsg(err.message || 'Gateway request failed');
+    }
+  }, []);
+
+  const fetchGatewayConfig = useCallback(async () => {
+    try {
+      const res = await fetch('/api/whatsapp-gateway/config', { cache: 'no-store' });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setGatewayConfig(json.data);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, []);
+
+  const handleSaveConfig = async (cfg) => {
+    setErrorMsg('');
+    try {
+      const res = await fetch('/api/whatsapp-gateway/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cfg),
+      });
+      const json = await res.json();
+      if (!res.ok || json.success === false) {
+        setErrorMsg(json?.error?.message || 'Failed to save gateway config');
+        return false;
+      }
+      await fetchGatewayConfig();
+      await handleConnect();
+      return true;
+    } catch (err) {
+      setErrorMsg(err.message);
+      return false;
+    }
+  };
+
+  useEffect(() => {
+    if (!hasGatewayAccess) return;
+    fetchGatewayConfig();
+    fetchGatewayStatus(true);
+  }, [hasGatewayAccess, fetchGatewayConfig, fetchGatewayStatus]);
+
+  useEffect(() => {
+    if (!hasGatewayAccess) return;
+    const intervalMs = status === 'Connected' ? 15000 : 3000;
+    const timer = setInterval(() => {
+      fetchGatewayStatus(false);
+    }, intervalMs);
+    return () => clearInterval(timer);
+  }, [hasGatewayAccess, status, fetchGatewayStatus]);
+
+  // ─── Real-time SSE Stream (no page reload needed) ──────────────────────
+  useEffect(() => {
+    if (!hasGatewayAccess || !gatewayConfig?.configured) return;
+    const es = new EventSource('/api/whatsapp-gateway/events');
+
+    es.onmessage = (evt) => {
+      try {
+        const ev = JSON.parse(evt.data);
+        if (ev.type === 'connection.update') {
+          const d = ev.data || {};
+          if (d.status === 'connected') {
+            setStatus('Connected');
+            setQrDataUrl(null);
+            if (d.phone) setGatewayPhone(d.phone);
+          } else if (d.status === 'qr' && d.qr) {
+            setStatus('QR Code Required');
+            setQrDataUrl(d.qr);
+          } else if (d.status === 'disconnected') {
+            setStatus('Not Connected');
+            setQrDataUrl(null);
+          }
+        } else if (ev.type === 'message.new' && ev.data) {
+          const d = ev.data;
+          const evPhone = normalizePhone((d.jid || '').split('@')[0]).slice(-10);
+          setConversations((prev) =>
+            prev.map((c) => {
+              const cPhone = normalizePhone(c.phone).slice(-10);
+              if (!cPhone || cPhone !== evPhone) return c;
+              const isCurrent = activeChatIdRef.current === c.id;
+              const exists = (c.messages || []).some((m) => (m._serialized || m.id) === d.mid);
+              const newMsg = {
+                id: d.mid,
+                _serialized: d.mid,
+                body: d.text || '',
+                fromMe: d.direction === 'out',
+                timestamp: d.ts || Math.floor(Date.now() / 1000),
+                type: d.messageType || 'chat',
+                hasMedia: ['image', 'video', 'document', 'ptt', 'sticker'].includes(d.messageType),
+                ack: d.direction === 'out' ? 1 : 0,
+                reactions: [],
+              };
+              return {
+                ...c,
+                messages: exists ? c.messages : [...(c.messages || []), newMsg],
+                lastMessage: d.text || `[${d.messageType || 'media'}]`,
+                timestamp: formatShortTime((d.ts || Math.floor(Date.now() / 1000)) * 1000),
+                unreadCount: isCurrent || d.direction === 'out' ? c.unreadCount : (c.unreadCount || 0) + 1,
+              };
+            })
+          );
+        } else if (ev.type === 'message.reaction' && ev.data) {
+          const { message_id, reactions } = ev.data;
+          setConversations((prev) =>
+            prev.map((c) => ({
+              ...c,
+              messages: (c.messages || []).map((m) =>
+                (m._serialized || m.id) === message_id
+                  ? { ...m, reactions: (reactions || []).map((r) => ({ emoji: r.emoji, senderId: r.sender, fromMe: r.sender === 'me' })) }
+                  : m
+              ),
+            }))
+          );
+        } else if (ev.type === 'message.receipt' && ev.data) {
+          const { message_id, status: rStatus } = ev.data;
+          const ackVal = rStatus === 'read' || rStatus === 'played' ? 3 : rStatus === 'delivered' ? 2 : 1;
+          setConversations((prev) =>
+            prev.map((c) => ({
+              ...c,
+              messages: (c.messages || []).map((m) =>
+                (m._serialized || m.id) === message_id ? { ...m, ack: Math.max(m.ack || 0, ackVal) } : m
+              ),
+            }))
+          );
+        } else if (ev.type === 'message.deleted' && ev.data) {
+          const { message_id } = ev.data;
+          setConversations((prev) =>
+            prev.map((c) => ({
+              ...c,
+              messages: (c.messages || []).map((m) =>
+                (m._serialized || m.id) === message_id ? { ...m, isDeleted: true, body: '' } : m
+              ),
+            }))
+          );
+        }
+      } catch {
+        // ignore parse errors
+      }
+    };
+
+    return () => es.close();
+  }, [gatewayConfig?.configured]);
+
+  // ─── Connect / Reset Connection ────────────────────────────────────────
+  const handleConnect = async () => {
+    setStatus('Initializing');
+    setErrorMsg('');
+    try {
+      const res = await fetch('/api/whatsapp-gateway/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reset: false }),
+      });
+      const json = await res.json();
+      if (!res.ok || json.success === false) {
+        setStatus('Not Connected');
+        setErrorMsg(json?.error?.message || 'Failed to start gateway session.');
+        return;
+      }
+      await fetchGatewayStatus(false);
+    } catch (err) {
+      setStatus('Not Connected');
+      setErrorMsg(err.message);
+    }
+  };
+
+  const handleResetConnection = async () => {
+    if (!confirm('Reset WhatsApp API connection? You will need to scan the QR code again.')) return;
+    setStatus('Initializing');
+    setQrDataUrl(null);
+    try {
+      await fetch('/api/whatsapp-gateway/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reset: true }),
+      });
+      await fetchGatewayStatus(false);
+    } catch (err) {
+      setStatus('Not Connected');
+      setErrorMsg(err.message);
+    }
+  };
+
+  // ─── Fetch & Merge CRM Contacts + Gateway Chats ────────────────────────
+  const syncChatsAndContacts = useCallback(async () => {
+    try {
+      const [contactsRes, chatsRes] = await Promise.all([
+        fetch(`/api/whatsapp/contacts?_t=${Date.now()}`, { cache: 'no-store' }),
+        status === 'Connected'
+          ? fetch(`/api/whatsapp-gateway/chats?_t=${Date.now()}`, { cache: 'no-store' })
+          : Promise.resolve(null),
+      ]);
+
+      const contactsJson = contactsRes.ok ? await contactsRes.json() : { contacts: [] };
+      const crmContacts = Array.isArray(contactsJson) ? contactsJson : (contactsJson?.contacts || []);
+      const gatewayChatsJson = chatsRes && chatsRes.ok ? await chatsRes.json() : null;
+      const gatewayChats = gatewayChatsJson?.success ? gatewayChatsJson.data || [] : [];
+
+      let firstId = null;
+
+      setConversations((prev) => {
+        const prevMap = new Map(prev.map((c) => [c.id, c]));
+        const byPhone = new Map();
+
+        // 1. Seed CRM contacts from whatsapp_contacts (respecting role/assignment filtering from /api/whatsapp/contacts)
+        for (const c of crmContacts) {
+          if (!firstId) firstId = c.id;
+          const pNorm = normalizePhone(c.phone);
+          const existing = prevMap.get(c.id);
+          const item = {
+            ...c,
+            jid: existing?.jid || (pNorm ? `${pNorm}@s.whatsapp.net` : ''),
+            messages: existing?.messages || [],
+            unreadCount: existing?.unreadCount || 0,
+            lastMessage: existing?.lastMessage && existing.lastMessage !== 'No messages yet' ? existing.lastMessage : (c.lastMessage || 'No messages yet'),
+            timestamp: existing?.timestamp || c.timestamp || '',
+            sortTs: existing?.sortTs || 0,
+          };
+          byPhone.set(pNorm.slice(-10) || String(c.id), item);
+        }
+
+        // 2. Merge live gateway chats (unread counts, last message, unknown contacts)
+        for (const gc of gatewayChats) {
+          const jid = gc.chat_jid || '';
+          const rawPhone = jid.split('@')[0];
+          const pNorm = normalizePhone(rawPhone);
+          const key = pNorm.slice(-10) || jid;
+          const tsMs = gc.last_message_at ? new Date(gc.last_message_at).getTime() : 0;
+          const matchedCrm = byPhone.get(key);
+          const isCurrent = activeChatIdRef.current && (
+            matchedCrm?.id === activeChatIdRef.current || jid === activeChatIdRef.current
+          );
+
+          if (matchedCrm) {
+            matchedCrm.jid = jid;
+            matchedCrm.unreadCount = isCurrent ? 0 : Number(gc.unread_count || 0);
+            if (gc.last_message_text || gc.last_message_type) {
+              matchedCrm.lastMessage = gc.last_message_text || `[${gc.last_message_type}]`;
+            }
+            if (gc.last_message_at) {
+              matchedCrm.timestamp = formatShortTime(gc.last_message_at);
+            }
+            matchedCrm.sortTs = tsMs;
+          } else if (!jid.endsWith('@lid')) {
+            const existing = prevMap.get(jid);
+            byPhone.set(key, {
+              id: jid,
+              jid,
+              name: rawPhone || jid,
+              phone: rawPhone,
+              initials: (rawPhone || 'WA').slice(-2).toUpperCase(),
+              messages: existing?.messages || [],
+              unreadCount: isCurrent ? 0 : Number(gc.unread_count || 0),
+              lastMessage: gc.last_message_text || 'No messages yet',
+              timestamp: formatShortTime(gc.last_message_at),
+              sortTs: tsMs,
+            });
+          }
+        }
+
+        const merged = Array.from(byPhone.values());
+        merged.sort((a, b) => (b.sortTs || 0) - (a.sortTs || 0));
+        return merged;
+      });
+
+      setActiveChatId((prev) => prev || firstId);
+    } catch (err) {
+      console.error('Error syncing contacts/chats:', err);
+    }
+  }, [status]);
+
+  useEffect(() => {
+    syncChatsAndContacts();
+    const timer = setInterval(syncChatsAndContacts, 3000);
+    return () => clearInterval(timer);
+  }, [syncChatsAndContacts]);
+
+  // ─── Fetch Messages for Active Contact ─────────────────────────────────
+  const fetchMessages = useCallback(async (contact, markRead = false) => {
+    if (!contact || status !== 'Connected') return;
+    const jid = contact.jid || contact.phone;
+    if (!jid) return;
+
+    try {
+      const [gwRes, syncRes] = await Promise.all([
+        fetch(
+          `/api/whatsapp-gateway/messages?jid=${encodeURIComponent(jid)}&limit=100&_t=${Date.now()}`,
+          { cache: 'no-store' }
+        ),
+        contact.phone
+          ? fetch(`/api/whatsapp/sync?phone=${encodeURIComponent(contact.phone)}`, { cache: 'no-store' }).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+
+      const gwJson = gwRes.ok ? await gwRes.json() : null;
+      const gwMsgs = gwJson?.success ? gwJson.data || [] : [];
+      const syncJson = syncRes && syncRes.ok ? await syncRes.json().catch(() => null) : null;
+      const localMsgs = Array.isArray(syncJson?.messages) ? syncJson.messages : [];
+
+      // Merge local CRM DB history + live gateway messages (deduplicated)
+      const mergedMap = new Map();
+      for (const m of localMsgs) {
+        const key = m._serialized || m.id || `${m.timestamp}_${m.body}`;
+        mergedMap.set(key, m);
+      }
+      for (const m of gwMsgs) {
+        const key = m._serialized || m.id || `${m.timestamp}_${m.body}`;
+        mergedMap.set(key, m);
+      }
+      const msgs = Array.from(mergedMap.values()).sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+
+      setConversations((prev) =>
+        prev.map((c) => {
+          if (c.id !== contact.id) return c;
+          return { ...c, messages: msgs, unreadCount: markRead ? 0 : c.unreadCount };
+        })
+      );
+
+      if (markRead) {
+        fetch('/api/whatsapp-gateway/messages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ jid }),
+        }).catch(() => {});
+      }
+    } catch (err) {
+      console.error('Error fetching messages:', err);
+    }
+  }, [status]);
+
+  useEffect(() => {
+    if (!activeContact || status !== 'Connected') return;
+    fetchMessages(activeContact, true);
+    const timer = setInterval(() => fetchMessages(activeContact, false), 3000);
+    return () => clearInterval(timer);
+  }, [activeChatId, status]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ─── Load Older Messages ───────────────────────────────────────────────
+  const handleLoadMore = async () => {
+    if (!activeContact || loadingMore || !hasMore) return;
+    const oldest = activeContact.messages?.[0];
+    if (!oldest?.dbId) {
+      setHasMore(false);
+      return;
+    }
+
+    setLoadingMore(true);
+    try {
+      const jid = activeContact.jid || activeContact.phone;
+      const res = await fetch(
+        `/api/whatsapp-gateway/messages?jid=${encodeURIComponent(jid)}&limit=50&before_id=${oldest.dbId}`
+      );
+      const json = await res.json();
+      if (res.ok && json.success) {
+        const older = json.data || [];
+        if (older.length < 50) setHasMore(false);
+        if (older.length > 0) {
+          setConversations((prev) =>
+            prev.map((c) => {
+              if (c.id !== activeContact.id) return c;
+              const existingIds = new Set((c.messages || []).map((m) => m.id));
+              const unique = older.filter((m) => !existingIds.has(m.id));
+              return { ...c, messages: [...unique, ...(c.messages || [])] };
+            })
+          );
+        }
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  // ─── Fetch Gateway Templates (user-scoped) ─────────────────────────────
+  useEffect(() => {
+    if (!showTemplateModal) {
+      setSelectedTemplate(null);
+      setTemplateVars({});
+      return;
+    }
+    fetch('/api/whatsapp-gateway/templates')
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.success && Array.isArray(json.data)) {
+          setGatewayTemplates(json.data);
+        }
+      })
+      .catch(console.error);
+  }, [showTemplateModal]);
+
+  // Extract {{var}} placeholders when selecting a template
+  useEffect(() => {
+    if (!selectedTemplate?.content) {
+      setTemplateVars({});
+      return;
+    }
+    const matches = [...selectedTemplate.content.matchAll(/\{\{([a-zA-Z0-9_]+)\}\}/g)];
+    const initial = {};
+    for (const m of matches) {
+      initial[m[1]] = m[1] === 'name' && activeContact?.name ? activeContact.name : '';
+    }
+    setTemplateVars(initial);
+  }, [selectedTemplate, activeContact]);
+
+  // ─── Send Text / Reply / Media ─────────────────────────────────────────
+  const handleSendMessage = async (e) => {
+    if (e) e.preventDefault();
+    if (!activeContact || status !== 'Connected' || sendingMessage) return;
+    if (!messageText.trim() && !pendingFile) return;
+
+    setSendingMessage(true);
+    const to = activeContact.jid || activeContact.phone;
+
+    try {
+      if (pendingFile) {
+        const res = await fetch('/api/whatsapp-gateway/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'media',
+            to,
+            mimetype: pendingFile.mimetype,
+            mediaData: pendingFile.base64,
+            filename: pendingFile.filename,
+            caption: messageText.trim(),
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+          alert(json?.error?.message || 'Failed to send media');
+        } else {
+          setPendingFile(null);
+          setMessageText('');
+          await fetchMessages(activeContact, true);
+        }
+      } else if (replyingTo) {
+        let res = await fetch('/api/whatsapp-gateway/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'reply',
+            messageId: replyingTo._serialized || replyingTo.id,
+            text: messageText.trim(),
+          }),
+        });
+        let json = await res.json();
+        // If replying to an older CRM-synced message not in gateway history, fall back to normal text
+        if (res.status === 404) {
+          res = await fetch('/api/whatsapp-gateway/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'text',
+              to,
+              text: messageText.trim(),
+            }),
+          });
+          json = await res.json();
+        }
+        if (!res.ok || !json.success) {
+          alert(json?.error?.message || 'Failed to send reply');
+        } else {
+          setReplyingTo(null);
+          setMessageText('');
+          await fetchMessages(activeContact, true);
+        }
+      } else {
+        const res = await fetch('/api/whatsapp-gateway/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'text',
+            to,
+            text: messageText.trim(),
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+          alert(json?.error?.message || 'Failed to send message');
+        } else {
+          setMessageText('');
+          await fetchMessages(activeContact, true);
+        }
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Failed to send message');
+    } finally {
+      setSendingMessage(false);
+    }
+  };
+
+  // ─── Send Template ─────────────────────────────────────────────────────
+  const handleSendTemplate = async () => {
+    if (!selectedTemplate || !activeContact || status !== 'Connected' || sendingMessage) return;
+    setSendingMessage(true);
+    try {
+      const res = await fetch('/api/whatsapp-gateway/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'template',
+          to: activeContact.jid || activeContact.phone,
+          templateId: selectedTemplate.id,
+          variables: templateVars,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        alert(json?.error?.message || 'Failed to send template');
+      } else {
+        setShowTemplateModal(false);
+        await fetchMessages(activeContact, true);
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Failed to send template');
+    } finally {
+      setSendingMessage(false);
+    }
+  };
+
+  // ─── React & Delete ────────────────────────────────────────────────────
+  const handleReact = async (messageId, emoji) => {
+    if (!activeContact || status !== 'Connected') return;
+    await fetch('/api/whatsapp-gateway/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'react', messageId, reaction: emoji }),
+    }).catch(console.error);
+  };
+
+  const confirmDeleteMessage = async () => {
+    if (!messageToDelete || !activeContact) return;
+    const msgId = typeof messageToDelete === 'string' ? messageToDelete : (messageToDelete._serialized || messageToDelete.id);
+    const everyone = typeof messageToDelete === 'string' ? true : Boolean(messageToDelete.fromMe);
+    try {
+      await fetch('/api/whatsapp-gateway/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete', messageId: msgId, everyone }),
+      });
+      await fetchMessages(activeContact, false);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setMessageToDelete(null);
+    }
+  };
+
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const base64 = result.includes(',') ? result.split(',')[1] : result;
+      setPendingFile({
+        filename: file.name,
+        mimetype: file.type || 'application/octet-stream',
+        base64,
+        previewUrl: file.type.startsWith('image/') ? result : null,
+      });
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  if (!hasGatewayAccess) {
+    return (
+      <div className="flex items-center justify-center bg-slate-50 p-8" style={{ height: 'calc(100vh - 64px)' }}>
+        <div className="bg-white p-8 rounded-2xl shadow-sm border max-w-md text-center">
+          <h2 className="text-xl font-bold text-slate-800 mb-2">Access Denied</h2>
+          <p className="text-sm text-slate-600">
+            You do not have permission to access WhatsApp Web API (`/whatsapp-web-api`). Contact an administrator.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // ─── Not Connected Screen ──────────────────────────────────────────────
+  if (status !== 'Connected') {
+    return (
+      <div className="flex flex-col font-sans border-t border-gray-200" style={{ height: 'calc(100vh - 64px)' }}>
+        <div className="flex items-center justify-between px-6 py-2 flex-shrink-0" style={{ background: '#25d366', minHeight: 52 }}>
+          <h1 className="font-semibold text-white text-lg">WhatsApp Web (API Gateway)</h1>
+          <div className="flex items-center gap-3">
+            <GatewayConnectionStatus status={status} />
+            {isAdmin && (
+              <button
+                onClick={handleResetConnection}
+                className="text-xs px-3 py-1 rounded-full font-medium transition hover:opacity-90"
+                style={{ background: 'rgba(0,0,0,0.15)', color: '#fff' }}
+              >
+                Reset Connection
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="flex-1 flex flex-col items-center justify-center p-8 bg-slate-50 text-center">
+          {isAdmin ? (
+            <GatewaySetup
+              status={status}
+              qrDataUrl={qrDataUrl}
+              errorMsg={errorMsg}
+              gatewayConfig={gatewayConfig}
+              onSaveConfig={handleSaveConfig}
+              onConnect={handleConnect}
+              onReset={handleResetConnection}
+            />
+          ) : (
+            <div className="bg-white p-8 rounded-2xl shadow-sm border max-w-md">
+              <h2 className="text-xl font-bold text-slate-800 mb-2">WhatsApp Disconnected</h2>
+              <p className="text-slate-600">
+                The WhatsApp API gateway is currently disconnected. Please ask an administrator to scan the QR code.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ─── Main Connected UI ─────────────────────────────────────────────────
+  return (
+    <div
+      className="flex font-sans border-t border-gray-200 overflow-hidden"
+      style={{ height: 'calc(100vh - 64px)' }}
+    >
+      {/* ── LEFT SIDEBAR ─────────────────────────────────────────────── */}
+      <div className="w-[320px] lg:w-[350px] bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-700 flex flex-col flex-shrink-0 overflow-hidden">
+        <div className="p-4 border-b flex justify-between items-center bg-emerald-50 dark:bg-emerald-900/20 flex-shrink-0">
+          <div>
+            <label className="text-[10px] text-emerald-600 font-bold mb-1 block uppercase tracking-wider">Connection Status</label>
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="text-[13px] font-bold text-slate-700 dark:text-slate-200">
+                Connected (API{gatewayPhone ? ` · ${gatewayPhone}` : ''})
+              </span>
+            </div>
+          </div>
+          {isAdmin && (
+            <button
+              onClick={handleResetConnection}
+              className="text-[11px] bg-white text-slate-500 px-3 py-1.5 rounded-lg shadow-sm border border-slate-200 hover:text-rose-500 hover:border-rose-200 transition-colors"
+            >
+              Reset
+            </button>
+          )}
+        </div>
+
+        <div className="px-5 py-3 border-b bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between flex-shrink-0">
+          <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">Recent Conversations</h3>
+          <span className="bg-emerald-100 text-emerald-700 text-xs font-bold px-2 py-0.5 rounded-full">
+            {conversations.length}
+          </span>
+        </div>
+
+        <div className="p-4 border-b bg-white dark:bg-slate-900 flex-shrink-0">
+          <div className="relative group">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-emerald-500" />
+            <input
+              type="text"
+              placeholder="Search conversations..."
+              className="w-full pl-10 pr-4 py-2.5 bg-slate-100 border-transparent rounded-xl text-sm focus:outline-none focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all text-slate-700 placeholder:text-slate-400 font-medium"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto bg-slate-50 dark:bg-slate-800">
+          {conversations
+            .filter((c) =>
+              !searchQuery ||
+              c.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+              c.phone?.includes(searchQuery)
+            )
+            .map((chat) => {
+              const lastMsg = chat.messages?.length > 0 ? chat.messages[chat.messages.length - 1] : null;
+              const dispText = lastMsg
+                ? (lastMsg.isDeleted ? '🚫 Message deleted' : (lastMsg.body || (lastMsg.hasMedia ? '📎 Media' : chat.lastMessage)))
+                : (chat.lastMessage || 'No messages yet');
+              const isFromMe = lastMsg ? lastMsg.fromMe : false;
+
+              return (
+                <div
+                  key={chat.id}
+                  onClick={() => {
+                    setActiveChatId(chat.id);
+                    setConversations((prev) => prev.map((c) => (c.id === chat.id ? { ...c, unreadCount: 0 } : c)));
+                  }}
+                  className={`flex p-4 border-b border-slate-100 cursor-pointer transition-all relative ${
+                    chat.id === activeChatId
+                      ? 'bg-white dark:bg-slate-900 shadow-[inset_4px_0_0_0_#10b981]'
+                      : 'hover:bg-white dark:hover:bg-slate-900/60'
+                  }`}
+                >
+                  <div className="relative flex-shrink-0 mr-4">
+                    <div
+                      className={`w-12 h-12 rounded-2xl flex items-center justify-center text-sm font-bold shadow-sm ${
+                        chat.id === activeChatId ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {chat.initials || (chat.name || chat.phone || 'WA').substring(0, 2).toUpperCase()}
+                    </div>
+                  </div>
+                  <div className="flex-1 min-w-0 flex flex-col justify-center">
+                    <div className="flex justify-between items-start mb-0.5">
+                      <h4 className={`text-[14px] truncate pr-2 ${chat.id === activeChatId ? 'text-emerald-950 font-bold' : 'text-slate-800 font-semibold'}`}>
+                        {chat.name || chat.phone}
+                      </h4>
+                      {chat.timestamp && (
+                        <span className={`text-[11px] whitespace-nowrap font-semibold mt-0.5 ${chat.unreadCount > 0 ? 'text-[#25D366]' : 'text-slate-400'}`}>
+                          {chat.timestamp}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <p className={`text-[13px] truncate flex items-center gap-1 ${chat.unreadCount > 0 ? 'text-slate-800 font-semibold' : 'text-slate-500 font-medium'}`}>
+                        {isFromMe && <CheckCheck className="w-3.5 h-3.5 flex-shrink-0 text-emerald-500" />}
+                        <span className="truncate">{dispText}</span>
+                      </p>
+                      {chat.unreadCount > 0 && (
+                        <span className="bg-[#1DAA61] text-white text-[11px] font-bold px-1.5 py-0.5 rounded-full min-w-[20px] h-[20px] text-center shadow-sm ml-2 flex-shrink-0">
+                          {chat.unreadCount}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+        </div>
+      </div>
+
+      {/* ── CHAT AREA ────────────────────────────────────────────────── */}
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <div
+          className="bg-white dark:bg-slate-900 px-6 py-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-700 flex-shrink-0 shadow-sm cursor-pointer hover:bg-slate-50 transition-colors"
+          onClick={() => activeContact && setShowContactInfo(!showContactInfo)}
+        >
+          {activeContact ? (
+            <div className="flex items-center gap-4">
+              <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-100 to-teal-100 flex items-center justify-center text-emerald-700 font-bold shrink-0 shadow-sm border border-emerald-200/50">
+                {activeContact.initials || (activeContact.name || activeContact.phone).substring(0, 2).toUpperCase()}
+              </div>
+              <div className="flex flex-col justify-center">
+                <h2 className="text-[15px] font-bold text-slate-800 dark:text-slate-100 leading-tight mb-0.5">
+                  {activeContact.name || activeContact.phone}
+                </h2>
+                <div className="flex items-center gap-2">
+                  <span className="text-[12px] text-slate-500 font-medium">{activeContact.phone}</span>
+                  {(user?.role === 'admin' || user?.role === 'manager') && activeContact.addedByName && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setViewingUserId(activeContact.addedById);
+                        setIsUserDrawerOpen(true);
+                      }}
+                      className="text-[9px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider border border-indigo-100 hover:bg-indigo-100"
+                    >
+                      Added by {activeContact.addedByName}
+                    </button>
+                  )}
+                  {(activeContact.rawEnquiryId || activeContact.enquiry_id || activeContact.enquiryId) && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleViewLead(activeContact.rawEnquiryId || activeContact.enquiry_id || activeContact.enquiryId);
+                      }}
+                      className="text-[9px] bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider border border-blue-100 hover:bg-blue-100"
+                    >
+                      Lead {activeContact.enquiry_id || `#${activeContact.enquiryId}`}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="text-sm font-medium text-slate-400">Select a conversation to start messaging</div>
+          )}
+        </div>
+
+        {activeContact ? (
+          <>
+            <GatewayMessageList
+              messages={activeContact.messages || []}
+              activeChatId={activeContact.id}
+              contactName={activeContact.name || activeContact.phone}
+              onReply={(m) => setReplyingTo(m)}
+              onReact={handleReact}
+              onDelete={(m) => setMessageToDelete(m)}
+              onLoadMore={handleLoadMore}
+              loadingMore={loadingMore}
+              hasMore={hasMore}
+            />
+
+            {/* Reply preview (WhatsApp Web style) */}
+            {replyingTo && (
+              <div className="px-4 pt-2.5 pb-1 bg-[#f0f2f5] border-t border-slate-200 flex items-center gap-2">
+                <div
+                  className="flex-1 bg-white rounded-lg px-3 py-2 flex items-center justify-between shadow-xs min-w-0"
+                  style={{ borderLeft: `4px solid ${replyingTo.fromMe ? '#06cf9c' : '#e542a3'}` }}
+                >
+                  <div className="min-w-0 pr-2">
+                    <div
+                      className="text-xs font-semibold mb-0.5"
+                      style={{ color: replyingTo.fromMe ? '#06cf9c' : '#e542a3' }}
+                    >
+                      {replyingTo.fromMe ? 'You' : (activeContact.name || activeContact.phone)}
+                    </div>
+                    <div className="text-xs text-[#667781] truncate">
+                      {replyingTo.hasMedia && !replyingTo.body ? '📎 Media' : (replyingTo.body || 'Media')}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReplyingTo(null)}
+                    className="p-1 text-slate-400 hover:text-slate-700 rounded-full hover:bg-slate-100 shrink-0"
+                    title="Cancel reply"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Pending file preview */}
+            {pendingFile && (
+              <div className="px-4 py-2 bg-emerald-50 border-t flex items-center justify-between text-xs">
+                <div className="flex items-center gap-2 truncate">
+                  {pendingFile.previewUrl ? (
+                    <img src={pendingFile.previewUrl} alt="preview" className="w-10 h-10 object-cover rounded" />
+                  ) : (
+                    <FileText className="w-5 h-5 text-emerald-600" />
+                  )}
+                  <span className="font-medium text-slate-700 truncate">{pendingFile.filename}</span>
+                </div>
+                <button onClick={() => setPendingFile(null)} className="p-1 text-slate-500 hover:text-slate-800">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            {/* Input bar */}
+            <form onSubmit={handleSendMessage} className="bg-white dark:bg-slate-900 px-4 py-3 border-t flex items-center gap-2 relative">
+              <div ref={emojiPickerRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowEmojiPicker(!showEmojiPicker)}
+                  className="p-2 text-slate-500 hover:text-emerald-600 rounded-full hover:bg-slate-100"
+                >
+                  <Smile className="w-5 h-5" />
+                </button>
+                {showEmojiPicker && (
+                  <div className="absolute bottom-12 left-0 z-30">
+                    <EmojiPicker onEmojiClick={(e) => setMessageText((p) => p + e.emoji)} />
+                  </div>
+                )}
+              </div>
+
+              <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileChange} />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="p-2 text-slate-500 hover:text-emerald-600 rounded-full hover:bg-slate-100"
+                title="Attach file"
+              >
+                <Paperclip className="w-5 h-5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowTemplateModal(true)}
+                className="p-2 text-slate-500 hover:text-emerald-600 rounded-full hover:bg-slate-100"
+                title="Send Template"
+              >
+                <Plus className="w-5 h-5" />
+              </button>
+
+              <input
+                type="text"
+                value={messageText}
+                onChange={(e) => setMessageText(e.target.value)}
+                placeholder="Type a message..."
+                className="flex-1 px-4 py-2.5 bg-slate-100 rounded-xl text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/30"
+              />
+
+              <button
+                type="submit"
+                disabled={sendingMessage || (!messageText.trim() && !pendingFile)}
+                className="p-2.5 bg-emerald-500 text-white rounded-xl hover:bg-emerald-600 disabled:opacity-50 transition"
+              >
+                <Send className="w-4 h-4" />
+              </button>
+            </form>
+          </>
+        ) : (
+          <div className="flex-1 flex items-center justify-center bg-[#efeae2] text-slate-500 text-sm">
+            Choose a contact from the left to view messages.
+          </div>
+        )}
+      </div>
+
+      {/* ── CONTACT INFO SIDEBAR ─────────────────────────────────────── */}
+      {showContactInfo && activeContact && (
+        <div className="w-[300px] bg-white border-l border-slate-200 p-5 flex flex-col gap-4 overflow-y-auto">
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-slate-800 text-sm">Contact Info</h3>
+            <button onClick={() => setShowContactInfo(false)} className="text-slate-400 hover:text-slate-700">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="flex flex-col items-center text-center py-4 border-b">
+            <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xl mb-2">
+              {activeContact.initials || (activeContact.name || activeContact.phone).substring(0, 2).toUpperCase()}
+            </div>
+            <div className="font-bold text-slate-800">{activeContact.name}</div>
+            <div className="text-xs text-slate-500">{activeContact.phone}</div>
+          </div>
+          {(activeContact.rawEnquiryId || activeContact.enquiry_id || activeContact.enquiryId) && (
+            <button
+              onClick={() => handleViewLead(activeContact.rawEnquiryId || activeContact.enquiry_id || activeContact.enquiryId)}
+              className="w-full py-2 rounded-lg bg-blue-50 text-blue-600 text-xs font-semibold hover:bg-blue-100"
+            >
+              View Lead {activeContact.enquiry_id || `#${activeContact.enquiryId}`}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* ── TEMPLATE MODAL (Dropdown + WhatsApp Preview, matching /whatsapp-web) ── */}
+      {showTemplateModal && (
+        <div className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <h2 className="text-lg font-bold text-slate-800">Select Template</h2>
+                <Link
+                  href="/whatsapp-templates-api"
+                  className="text-xs font-semibold text-[#00a884] hover:underline"
+                >
+                  + Manage Templates
+                </Link>
+              </div>
+              <button onClick={() => setShowTemplateModal(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 flex flex-col gap-5 bg-slate-50 overflow-y-auto">
+              {/* Dropdown Selection */}
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-2">Select a Template</label>
+                {gatewayTemplates.length === 0 ? (
+                  <div className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm text-slate-500">
+                    No templates found. Create one in Manage Templates first.
+                  </div>
+                ) : (
+                  <select
+                    className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-[#00a884]/20 focus:border-[#00a884] outline-none transition-all text-sm font-semibold text-slate-700 cursor-pointer shadow-sm"
+                    value={selectedTemplate?.id || ''}
+                    onChange={(e) => {
+                      const tmpl = gatewayTemplates.find((t) => String(t.id) === e.target.value);
+                      setSelectedTemplate(tmpl || null);
+                    }}
+                  >
+                    <option value="" disabled>-- Choose a Template --</option>
+                    {gatewayTemplates.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name} ({String(t.type || 'text').toUpperCase()})
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              {/* Variables (if any) */}
+              {selectedTemplate && Object.keys(templateVars).length > 0 && (
+                <div className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-2">
+                  <div className="text-xs font-bold text-slate-700">Template Variables</div>
+                  {Object.keys(templateVars).map((k) => (
+                    <div key={k} className="flex items-center gap-2">
+                      <label className="text-xs text-slate-600 w-28 font-mono">{`{{${k}}}`}</label>
+                      <input
+                        type="text"
+                        value={templateVars[k]}
+                        onChange={(e) => setTemplateVars((prev) => ({ ...prev, [k]: e.target.value }))}
+                        className="flex-1 px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-[#00a884]"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Preview Box */}
+              <div>
+                <div className="text-sm font-bold text-slate-700 mb-2">Preview</div>
+                {selectedTemplate ? (
+                  <div
+                    className="bg-[#efeae2] p-6 rounded-xl border border-slate-200 shadow-inner flex justify-center"
+                    style={{
+                      backgroundImage: "url('https://web.whatsapp.com/img/bg-chat-tile-light_686b98c9fdffef3f63127759e2057750.png')",
+                      backgroundRepeat: 'repeat',
+                      backgroundSize: '366px 666px',
+                    }}
+                  >
+                    <div className="w-full max-w-[320px] bg-white rounded-xl rounded-tl-none shadow-sm relative text-sm">
+                      <div className="absolute top-0 -left-2 text-white transform -scale-x-100">
+                        <svg viewBox="0 0 8 13" width="8" height="13">
+                          <path opacity="1" fill="currentColor" d="M1.533 3.118L8 12.114V1H2.814C1.042 1 .474 2.026 1.533 3.118z"></path>
+                        </svg>
+                      </div>
+
+                      <div className="p-2.5">
+                        {selectedTemplate.type === 'image' && selectedTemplate.media?.url && (
+                          <img
+                            src={selectedTemplate.media.url}
+                            alt={selectedTemplate.name}
+                            className="w-full max-h-48 object-cover rounded-lg mb-2 bg-slate-100"
+                          />
+                        )}
+                        {selectedTemplate.type === 'video' && selectedTemplate.media?.url && (
+                          <video
+                            src={selectedTemplate.media.url}
+                            controls
+                            className="w-full max-h-48 rounded-lg mb-2 bg-black"
+                          />
+                        )}
+                        {selectedTemplate.type === 'document' && selectedTemplate.media?.url && (
+                          <div className="flex items-center gap-2.5 bg-slate-100 p-2.5 rounded-lg mb-2">
+                            <div className="w-8 h-8 rounded bg-rose-500 text-white flex items-center justify-center text-[10px] font-bold shrink-0">
+                              DOC
+                            </div>
+                            <span className="text-xs font-semibold text-slate-700 truncate">
+                              {selectedTemplate.media.filename || 'Document'}
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="whitespace-pre-wrap text-slate-800 leading-relaxed text-[14px] px-1">
+                          {String(selectedTemplate.content || '').replace(
+                            /\{\{([a-zA-Z0-9_]+)\}\}/g,
+                            (_, key) => templateVars[key] || `{{${key}}}`
+                          )}
+                        </div>
+                        <div className="text-right text-[10px] text-slate-400 mt-1 px-1">
+                          {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="h-[180px] flex items-center justify-center text-slate-400 text-sm border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/50">
+                    Select a template to view the preview
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Footer Actions */}
+            <div className="px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-3 bg-white">
+              <button
+                onClick={() => setShowTemplateModal(false)}
+                className="px-5 py-2.5 text-sm font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSendTemplate}
+                disabled={!selectedTemplate || sendingMessage}
+                className="px-6 py-2.5 bg-[#00a884] hover:bg-[#008f6f] text-white text-sm font-semibold rounded-lg flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+              >
+                <Send className="w-4 h-4" />
+                {sendingMessage ? 'Sending...' : 'Send Template'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {messageToDelete && (
+        <ConfirmModal
+          title="Delete Message"
+          message="Delete this message for everyone?"
+          onConfirm={confirmDeleteMessage}
+          onCancel={() => setMessageToDelete(null)}
+        />
+      )}
+
+      <UserDetailsDrawer
+        userId={viewingUserId}
+        isOpen={isUserDrawerOpen}
+        onClose={() => setIsUserDrawerOpen(false)}
+      />
+
+      <LeadDetailsDrawer
+        enquiry={viewingEnquiry}
+        isOpen={isLeadDrawerOpen}
+        onClose={() => setIsLeadDrawerOpen(false)}
+      />
+    </div>
+  );
+}
+

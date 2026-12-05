@@ -2,10 +2,7 @@ import { NextResponse } from 'next/server';
 import mysql from 'mysql2/promise';
 import fs from 'fs';
 import path from 'path';
-
-function getBaseUploadDir() {
-  return process.cwd();
-}
+import { getBaseUploadDir } from '@/lib/upload';
 
 async function getDb() {
   return await mysql.createConnection({
@@ -55,7 +52,7 @@ export async function PUT(req, { params }) {
 
     // Handle file upload if present
     if (attachment && typeof attachment.arrayBuffer === 'function') {
-      const uploadDir = path.join(getBaseUploadDir(), 'public', 'uploads', 'templates');
+      const uploadDir = path.join(getBaseUploadDir(), 'uploads', 'templates');
       if (!fs.existsSync(uploadDir)) {
         fs.mkdirSync(uploadDir, { recursive: true });
       }

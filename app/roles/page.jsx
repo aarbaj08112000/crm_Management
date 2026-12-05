@@ -289,8 +289,15 @@ export default function RolesPage() {
                       <tr key={perm.menu_id} className="hover:bg-slate-50/50 transition-colors group">
                         <td className="py-4 px-4">
                           <div className="font-[700] text-[13px] text-slate-800">{perm.menu_name || menus.find(m => m.id === perm.menu_id)?.name}</div>
-                          <div className={cn("text-[8px] font-[800] uppercase tracking-widest mt-1.5 inline-block px-1.5 py-0.5 rounded", getBadgeColor(perm.menu_group || menus.find(m => m.id === perm.menu_id)?.group_name))}>
-                            {perm.menu_group || menus.find(m => m.id === perm.menu_id)?.group_name}
+                          <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                            <div className={cn("text-[8px] font-[800] uppercase tracking-widest inline-block px-1.5 py-0.5 rounded", getBadgeColor(perm.menu_group || menus.find(m => m.id === perm.menu_id)?.group_name))}>
+                              {perm.menu_group || menus.find(m => m.id === perm.menu_id)?.group_name}
+                            </div>
+                            {(perm.menu_path || menus.find(m => m.id === perm.menu_id)?.path) && (
+                              <span className="text-[10px] font-mono text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
+                                {perm.menu_path || menus.find(m => m.id === perm.menu_id)?.path}
+                              </span>
+                            )}
                           </div>
                         </td>
                         <td className="py-4 px-4 text-center align-middle">
