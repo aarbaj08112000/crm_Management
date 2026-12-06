@@ -390,20 +390,6 @@ export default function WhatsAppWebApiMessenger() {
               matchedCrm.timestamp = formatShortTime(gc.last_message_at);
             }
             matchedCrm.sortTs = tsMs;
-          } else if (!jid.endsWith('@lid')) {
-            const existing = prevMap.get(jid);
-            byPhone.set(key, {
-              id: jid,
-              jid,
-              name: rawPhone || jid,
-              phone: rawPhone,
-              initials: (rawPhone || 'WA').slice(-2).toUpperCase(),
-              messages: existing?.messages || [],
-              unreadCount: isCurrent ? 0 : Number(gc.unread_count || 0),
-              lastMessage: gc.last_message_text || 'No messages yet',
-              timestamp: formatShortTime(gc.last_message_at),
-              sortTs: tsMs,
-            });
           }
         }
 
