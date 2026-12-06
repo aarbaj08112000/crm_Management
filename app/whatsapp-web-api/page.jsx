@@ -55,6 +55,7 @@ export default function WhatsAppWebApiMessenger() {
   const [hasMore, setHasMore] = useState(true);
   const [pendingFile, setPendingFile] = useState(null);
   const [messageToDelete, setMessageToDelete] = useState(null);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
 
   // ─── Contact Info & Templates ──────────────────────────────────────────
   const [showContactInfo, setShowContactInfo] = useState(false);
@@ -308,8 +309,12 @@ export default function WhatsAppWebApiMessenger() {
     }
   };
 
-  const handleResetConnection = async () => {
-    if (!confirm('Reset WhatsApp API connection? You will need to scan the QR code again.')) return;
+  const handleResetConnection = () => {
+    setShowResetConfirm(true);
+  };
+
+  const confirmResetConnection = async () => {
+    setShowResetConfirm(false);
     setStatus('Initializing');
     setQrDataUrl(null);
     try {
@@ -1224,6 +1229,15 @@ export default function WhatsAppWebApiMessenger() {
             </div>
           </div>
         </div>
+      )}
+
+      {showResetConfirm && (
+        <ConfirmModal
+          title="Reset WhatsApp Connection"
+          message="Reset WhatsApp API connection? You will need to scan the QR code again."
+          onConfirm={confirmResetConnection}
+          onCancel={() => setShowResetConfirm(false)}
+        />
       )}
 
       {messageToDelete && (

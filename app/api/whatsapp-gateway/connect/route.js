@@ -15,7 +15,7 @@ export async function POST(req) {
     return NextResponse.json(prov.payload, { status: prov.status });
   }
 
-  const result = await gatewayFetch('/api/v1/public/account/connect', {
+  let result = await gatewayFetch('/api/v1/public/account/connect', {
     method: 'POST',
     body: JSON.stringify({
       ...(cfg.accountId ? { account_id: cfg.accountId } : {}),
@@ -23,6 +23,12 @@ export async function POST(req) {
       reset: Boolean(body.reset),
     }),
   });
+
+  // If the stored API key was revoked/invalidated, re-provision automatically
+  if (!result.ok && ['INVALID_API_KEY', 'API_KEY_REQUIRED'].includes(result.payload?.error?.code)) {
+    const prov = await provisionGatewayAccount(body.name, true);
+    return NextResponse.json(prov.payload, { status: prov.status });
+  }
 
   if (result.ok && result.payload?.data) {
     const d = result.payload.data;
