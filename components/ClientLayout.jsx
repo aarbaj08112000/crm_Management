@@ -9,6 +9,7 @@ import { CallingProvider } from '@/context/CallingContext';
 import CallDialer from '@/components/calling/CallDialer';
 import { useApp } from '@/context/AppContext';
 import ChatBot from '@/components/ChatBot';
+import GlobalGatewayNotifier from '@/components/whatsapp-api/GlobalGatewayNotifier';
 
 export default function ClientLayout({ children }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -48,6 +49,7 @@ export default function ClientLayout({ children }) {
         </div>
       </div>
       <CallDialer />
+      <GlobalGatewayNotifier />
       {/* <ChatBot /> */}
     </CallingProvider>
   );
