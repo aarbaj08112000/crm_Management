@@ -74,12 +74,26 @@ export default function WhatsAppWebApiMessenger() {
   const emojiPickerRef = useRef(null);
   const activeContact = conversations.find((c) => c.id === activeChatId) || null;
   const activeChatIdRef = useRef(null);
+  const conversationsRef = useRef([]);
+  const [notifPermission, setNotifPermission] = useState(
+    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'default'
+  );
+
+  useEffect(() => {
+    conversationsRef.current = conversations;
+  }, [conversations]);
 
   useEffect(() => {
     activeChatIdRef.current = activeChatId;
     setHasMore(true);
     setLoadingMore(false);
   }, [activeChatId]);
+
+  // Update browser tab title with total unread count
+  useEffect(() => {
+    const totalUnread = conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
+    document.title = totalUnread > 0 ? `(${totalUnread}) WhatsApp Web (API)` : 'WhatsApp Web (API)';
+  }, [conversations]);
 
   const handleViewLead = async (rawId) => {
     if (!rawId) return;
@@ -186,6 +200,20 @@ export default function WhatsAppWebApiMessenger() {
   }, [hasGatewayAccess, fetchGatewayConfig, fetchGatewayStatus]);
 
   useEffect(() => {
+    if (!hasGatewayAccess || typeof window === 'undefined' || !('Notification' in window)) return;
+    if (Notification.permission === 'default') {
+      const requestOnClick = async () => {
+        try {
+          const p = await Notification.requestPermission();
+          setNotifPermission(p);
+        } catch {}
+      };
+      window.addEventListener('click', requestOnClick, { once: true });
+      return () => window.removeEventListener('click', requestOnClick);
+    }
+  }, [hasGatewayAccess]);
+
+  useEffect(() => {
     if (!hasGatewayAccess) return;
     const intervalMs = status === 'Connected' ? 15000 : 3000;
     const timer = setInterval(() => {
@@ -218,6 +246,9 @@ export default function WhatsAppWebApiMessenger() {
         } else if (ev.type === 'message.new' && ev.data) {
           const d = ev.data;
           const evPhone = normalizePhone((d.jid || '').split('@')[0]).slice(-10);
+          const matchedContact = conversationsRef.current.find(
+            (c) => normalizePhone(c.phone).slice(-10) === evPhone
+          ) || null;
           setConversations((prev) =>
             prev.map((c) => {
               const cPhone = normalizePhone(c.phone).slice(-10);
@@ -244,6 +275,28 @@ export default function WhatsAppWebApiMessenger() {
               };
             })
           );
+
+          // Browser push notification for incoming messages when tab is hidden or another chat is open
+          if (
+            d.direction === 'in' &&
+            typeof window !== 'undefined' &&
+            'Notification' in window &&
+            Notification.permission === 'granted' &&
+            (document.hidden || !matchedContact || activeChatIdRef.current !== matchedContact.id)
+          ) {
+            const title = matchedContact?.name || matchedContact?.phone || d.jid?.split('@')[0] || 'New WhatsApp Message';
+            const body = d.text || `Sent a ${d.messageType || 'media'} message`;
+            const n = new Notification(title, {
+              body,
+              icon: '/favicon.ico',
+              tag: evPhone || 'wa-msg',
+            });
+            n.onclick = () => {
+              window.focus();
+              if (matchedContact) setActiveChatId(matchedContact.id);
+              n.close();
+            };
+          }
         } else if (ev.type === 'message.reaction' && ev.data) {
           const { message_id, reactions } = ev.data;
           setConversations((prev) =>
@@ -776,14 +829,28 @@ export default function WhatsAppWebApiMessenger() {
               </span>
             </div>
           </div>
-          {isAdmin && (
-            <button
-              onClick={handleResetConnection}
-              className="text-[11px] bg-white text-slate-500 px-3 py-1.5 rounded-lg shadow-sm border border-slate-200 hover:text-rose-500 hover:border-rose-200 transition-colors"
-            >
-              Reset
-            </button>
-          )}
+          <div className="flex items-center gap-1.5">
+            {notifPermission !== 'granted' && typeof window !== 'undefined' && 'Notification' in window && (
+              <button
+                onClick={async () => {
+                  const p = await Notification.requestPermission();
+                  setNotifPermission(p);
+                }}
+                className="text-[11px] bg-amber-100 text-amber-800 px-2.5 py-1.5 rounded-lg font-semibold hover:bg-amber-200 transition-colors"
+                title="Enable browser desktop notifications"
+              >
+                Enable Alerts
+              </button>
+            )}
+            {isAdmin && (
+              <button
+                onClick={handleResetConnection}
+                className="text-[11px] bg-white text-slate-500 px-3 py-1.5 rounded-lg shadow-sm border border-slate-200 hover:text-rose-500 hover:border-rose-200 transition-colors"
+              >
+                Reset
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="px-5 py-3 border-b bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between flex-shrink-0">

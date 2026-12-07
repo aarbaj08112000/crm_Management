@@ -179,8 +179,9 @@ export default function GatewayMessageList({
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      setOpenMenuId(openMenuId === msgId ? null : msgId);
-                      setReactingMsgId(null);
+                      const next = openMenuId === msgId ? null : msgId;
+                      setOpenMenuId(next);
+                      setReactingMsgId(next);
                     }}
                     className="absolute top-1 right-1 w-6 h-6 rounded-full flex items-center justify-center text-[#667781] hover:text-[#111b21] z-10 transition"
                     style={{ background: fromMe ? 'rgba(217,253,211,0.9)' : 'rgba(255,255,255,0.9)' }}
@@ -205,10 +206,10 @@ export default function GatewayMessageList({
                   </button>
                 )}
 
-                {/* Reaction picker pill (WhatsApp Web style) */}
+                {/* Reaction picker pill (WhatsApp Web style, anchored near arrow) */}
                 {reactingMsgId === msgId && (
                   <div
-                    className={`absolute -top-11 ${fromMe ? 'right-0' : 'left-0'} bg-white rounded-full shadow-xl border border-slate-100 px-2.5 py-1.5 flex items-center gap-2 z-30`}
+                    className={`absolute -top-11 ${fromMe ? 'right-0' : 'right-0'} bg-white rounded-full shadow-xl border border-slate-100 px-2.5 py-1.5 flex items-center gap-2 z-30`}
                     onClick={(e) => e.stopPropagation()}
                   >
                     {QUICK_REACTIONS.map((emoji) => (
@@ -217,6 +218,7 @@ export default function GatewayMessageList({
                         onClick={() => {
                           onReact?.(msgId, emoji);
                           setReactingMsgId(null);
+                          setOpenMenuId(null);
                         }}
                         className="hover:scale-125 transition text-lg leading-none"
                       >
@@ -226,10 +228,10 @@ export default function GatewayMessageList({
                   </div>
                 )}
 
-                {/* Dropdown context menu (WhatsApp Web style) */}
+                {/* Dropdown context menu (WhatsApp Web style, anchored right below arrow) */}
                 {openMenuId === msgId && (
                   <div
-                    className={`absolute top-7 ${fromMe ? 'right-1' : 'left-1'} bg-white rounded-xl shadow-xl border border-slate-100 py-1.5 w-40 z-30 text-[13px] text-[#3b4a54]`}
+                    className="absolute top-7 right-1 bg-white rounded-xl shadow-xl border border-slate-100 py-1.5 w-40 z-30 text-[13px] text-[#3b4a54]"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <button
