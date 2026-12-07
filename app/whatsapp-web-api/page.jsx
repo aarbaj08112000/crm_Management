@@ -434,8 +434,10 @@ export default function WhatsAppWebApiMessenger() {
           );
 
           if (matchedCrm) {
+            const prevUnread = prevMap.get(matchedCrm.id)?.unreadCount || 0;
+            const nextUnread = isCurrent ? 0 : Number(gc.unread_count || 0);
             matchedCrm.jid = jid;
-            matchedCrm.unreadCount = isCurrent ? 0 : Number(gc.unread_count || 0);
+            matchedCrm.unreadCount = nextUnread;
             if (gc.last_message_text || gc.last_message_type) {
               matchedCrm.lastMessage = gc.last_message_text || `[${gc.last_message_type}]`;
             }
@@ -443,6 +445,25 @@ export default function WhatsAppWebApiMessenger() {
               matchedCrm.timestamp = formatShortTime(gc.last_message_at);
             }
             matchedCrm.sortTs = tsMs;
+
+            if (
+              nextUnread > prevUnread &&
+              typeof window !== 'undefined' &&
+              'Notification' in window &&
+              Notification.permission === 'granted' &&
+              (document.hidden || activeChatIdRef.current !== matchedCrm.id)
+            ) {
+              const n = new Notification(matchedCrm.name || matchedCrm.phone || 'New WhatsApp Message', {
+                body: matchedCrm.lastMessage || 'New message received',
+                icon: '/favicon.ico',
+                tag: `wa-${matchedCrm.id}`,
+              });
+              n.onclick = () => {
+                window.focus();
+                setActiveChatId(matchedCrm.id);
+                n.close();
+              };
+            }
           }
         }
 
