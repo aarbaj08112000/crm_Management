@@ -65,7 +65,7 @@ function TextWithLinks({ text }) {
     )
     .replace(/\n/g, '<br />');
 
-  return <div className="whitespace-pre-wrap break-words" dangerouslySetInnerHTML={{ __html: escaped }} />;
+  return <div className="break-words" dangerouslySetInnerHTML={{ __html: escaped }} />;
 }
 
 export default function GatewayMessageList({
@@ -155,23 +155,23 @@ export default function GatewayMessageList({
               onMouseLeave={() => setHoveredMsgId(null)}
             >
               <div
-                className="relative max-w-[78%] md:max-w-[65%] px-3 py-2 text-[14.2px] leading-relaxed"
+                className="relative max-w-[78%] md:max-w-[65%] px-2.5 py-1.5 text-[14.2px] leading-snug"
                 style={{
                   background: fromMe ? '#d9fdd3' : '#ffffff',
                   color: '#111b21',
-                  borderRadius: fromMe ? '8px 8px 0 8px' : '8px 8px 8px 0',
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.13)',
+                  borderRadius: fromMe ? '8px 0 8px 8px' : '0 8px 8px 8px',
+                  boxShadow: '0 1px 0.5px rgba(11,20,26,0.13)',
                   minWidth: 80,
                 }}
               >
-                {/* WhatsApp Bubble Tail */}
+                {/* WhatsApp Top-Corner Bubble Tail */}
                 {fromMe ? (
-                  <svg style={{ position: 'absolute', right: -8, bottom: 0 }} viewBox="0 0 8 13" width="8" height="13">
-                    <path d="M5.188 1H1v12h1.5c0-3.5.5-8 3.5-9.5L5.188 1z" fill="#d9fdd3" />
+                  <svg style={{ position: 'absolute', right: -8, top: 0 }} viewBox="0 0 8 13" width="8" height="13">
+                    <path d="M5.188 1H0v11.193l6.467-8.625C7.526 2.156 6.958 1 5.188 1z" fill="#d9fdd3" />
                   </svg>
                 ) : (
-                  <svg style={{ position: 'absolute', left: -8, bottom: 0 }} viewBox="0 0 8 13" width="8" height="13">
-                    <path d="M2.812 1H7v12H5.5c0-3.5-.5-8-3.5-9.5L2.812 1z" fill="#fff" />
+                  <svg style={{ position: 'absolute', left: -8, top: 0 }} viewBox="0 0 8 13" width="8" height="13">
+                    <path d="M1.533 3.568L8 12.193V1H2.812C1.042 1 .474 2.156 1.533 3.568z" fill="#fff" />
                   </svg>
                 )}
                 {/* Top-right chevron menu trigger inside bubble (WhatsApp Web style) */}
@@ -368,15 +368,15 @@ export default function GatewayMessageList({
                   </>
                 )}
 
-                {/* Footer time + ack */}
-                <div className="flex items-center justify-end gap-1 mt-1 text-[10px] text-slate-500 select-none">
+                {/* Footer time + ack (inline float-right for compact WhatsApp layout) */}
+                <span className="inline-flex items-center gap-1 float-right ml-2.5 mt-1.5 text-[11px] text-[#667781] select-none leading-none">
                   <span>{formatTime(msg.timestamp)}</span>
                   {fromMe && !msg.isDeleted && (
-                    <span className={msg.ack >= 3 ? 'text-[#53bdeb] font-bold' : 'text-slate-400'}>
+                    <span className={msg.ack >= 3 ? 'text-[#53bdeb] font-bold' : 'text-[#667781]'}>
                       {msg.ack >= 2 ? '✓✓' : '✓'}
                     </span>
                   )}
-                </div>
+                </span>
 
                 {/* Reactions (WhatsApp overlapping pill) */}
                 {msg.reactions?.length > 0 && (() => {
