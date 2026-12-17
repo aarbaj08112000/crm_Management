@@ -43,6 +43,17 @@ export default function WhatsAppWebApiMessenger() {
 
   // ─── Contacts / Conversations ──────────────────────────────────────────
   const [conversations, setConversations] = useState([]);
+  const [chatFilter, setChatFilter] = useState('all');
+  const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
+  const [groupName, setGroupName] = useState('');
+  const [selectedGroupPhones, setSelectedGroupPhones] = useState([]);
+  const [groupContactSearch, setGroupContactSearch] = useState('');
+  const [creatingGroup, setCreatingGroup] = useState(false);
+  const [createGroupError, setCreateGroupError] = useState('');
+  const [showGroupSettingsModal, setShowGroupSettingsModal] = useState(false);
+  const [groupDescInput, setGroupDescInput] = useState('');
+  const [groupSettingsSaving, setGroupSettingsSaving] = useState(false);
+  const [groupSettingsMsg, setGroupSettingsMsg] = useState('');
   const [activeChatId, setActiveChatId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -403,6 +414,7 @@ export default function WhatsAppWebApiMessenger() {
       setConversations((prev) => {
         const prevMap = new Map(prev.map((c) => [c.id, c]));
         const byPhone = new Map();
+        const groupItems = [];
 
         // 1. Seed CRM contacts from whatsapp_contacts (respecting role/assignment filtering from /api/whatsapp/contacts)
         for (const c of crmContacts) {
@@ -421,9 +433,35 @@ export default function WhatsAppWebApiMessenger() {
           byPhone.set(pNorm.slice(-10) || String(c.id), item);
         }
 
-        // 2. Merge live gateway chats (unread counts, last message, unknown contacts)
+        // 2. Merge live gateway chats (unread counts, last message, group chats)
         for (const gc of gatewayChats) {
           const jid = gc.chat_jid || '';
+          if (jid.endsWith('@g.us')) {
+            const existingGroup = prevMap.get(jid);
+            const tsMs = gc.last_message_at ? new Date(gc.last_message_at).getTime() : 0;
+            const isCurrent = activeChatIdRef.current === jid;
+            groupItems.push({
+              id: jid,
+              jid,
+              isGroup: true,
+              avatarUrl: gc.avatar_url || existingGroup?.avatarUrl || null,
+              name:
+                gc.chat_name ||
+                gc.name ||
+                gc.subject ||
+                (existingGroup?.name && !existingGroup.name.startsWith('Group (')
+                  ? existingGroup.name
+                  : null) ||
+                `Group (${jid.split('@')[0].slice(-6)})`,
+              phone: 'WhatsApp Group',
+              messages: existingGroup?.messages || [],
+              unreadCount: isCurrent ? 0 : Number(gc.unread_count || 0),
+              lastMessage: gc.last_message_text || existingGroup?.lastMessage || 'No messages yet',
+              timestamp: gc.last_message_at ? formatShortTime(gc.last_message_at) : (existingGroup?.timestamp || ''),
+              sortTs: tsMs || existingGroup?.sortTs || 0,
+            });
+            continue;
+          }
           const rawPhone = jid.split('@')[0];
           const pNorm = normalizePhone(rawPhone);
           const key = pNorm.slice(-10) || jid;
@@ -438,6 +476,9 @@ export default function WhatsAppWebApiMessenger() {
             const nextUnread = isCurrent ? 0 : Number(gc.unread_count || 0);
             matchedCrm.jid = jid;
             matchedCrm.unreadCount = nextUnread;
+            if (gc.avatar_url) {
+              matchedCrm.avatarUrl = gc.avatar_url;
+            }
             if (gc.last_message_text || gc.last_message_type) {
               matchedCrm.lastMessage = gc.last_message_text || `[${gc.last_message_type}]`;
             }
@@ -467,8 +508,28 @@ export default function WhatsAppWebApiMessenger() {
           }
         }
 
-        const merged = Array.from(byPhone.values());
+        const merged = [...Array.from(byPhone.values()), ...groupItems];
         merged.sort((a, b) => (b.sortTs || 0) - (a.sortTs || 0));
+        const missingPhones = merged
+          .filter((c) => !c.isGroup && c.phone && !c.avatarUrl)
+          .slice(0, 30)
+          .map((c) => c.phone);
+        if (missingPhones.length > 0) {
+          fetch('/api/whatsapp-gateway/profile-pictures', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phones: missingPhones }),
+          })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((json) => {
+              const map = json?.data;
+              if (!map || typeof map !== 'object') return;
+              setConversations((cur) =>
+                cur.map((c) => (!c.isGroup && c.phone && map[c.phone] ? { ...c, avatarUrl: map[c.phone] } : c))
+              );
+            })
+            .catch(() => {});
+        }
         return merged;
       });
 
@@ -805,8 +866,8 @@ export default function WhatsAppWebApiMessenger() {
           <p className="text-sm text-slate-600">
             You do not have permission to access WhatsApp Web API (`/whatsapp-web-api`). Contact an administrator.
           </p>
-        </div>
-      </div>
+              </div>
+            </div>
     );
   }
 
@@ -827,8 +888,8 @@ export default function WhatsAppWebApiMessenger() {
                 Reset Connection
               </button>
             )}
-          </div>
-        </div>
+                </div>
+              </div>
         <div className="flex-1 flex flex-col items-center justify-center p-8 bg-slate-50 text-center">
           {isAdmin ? (
             <GatewaySetup
@@ -846,10 +907,10 @@ export default function WhatsAppWebApiMessenger() {
               <p className="text-slate-600">
                 The WhatsApp API gateway is currently disconnected. Please ask an administrator to scan the QR code.
               </p>
-            </div>
+                  </div>
           )}
-        </div>
-      </div>
+              </div>
+            </div>
     );
   }
 
@@ -869,8 +930,8 @@ export default function WhatsAppWebApiMessenger() {
               <span className="text-[13px] font-bold text-slate-700 dark:text-slate-200">
                 Connected (API{gatewayPhone ? ` · ${gatewayPhone}` : ''})
               </span>
-            </div>
-          </div>
+                  </div>
+                </div>
           <div className="flex items-center gap-1.5">
             {notifPermission !== 'granted' && typeof window !== 'undefined' && 'Notification' in window && (
               <button
@@ -892,8 +953,8 @@ export default function WhatsAppWebApiMessenger() {
                 Reset
               </button>
             )}
-          </div>
-        </div>
+                </div>
+              </div>
 
         <div className="p-4 border-b bg-white dark:bg-slate-900 flex-shrink-0">
           <div className="relative group">
@@ -905,11 +966,52 @@ export default function WhatsAppWebApiMessenger() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
-          </div>
-        </div>
+                </div>
+          <div className="flex items-center justify-between gap-1.5 mt-2.5">
+            <div className="flex items-center gap-1.5">
+              {[
+                { id: 'all', label: 'All' },
+                { id: 'unread', label: 'Unread' },
+                { id: 'groups', label: 'Groups' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setChatFilter(tab.id)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer ${
+                    chatFilter === tab.id
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+                  </div>
+            <button
+              type="button"
+              onClick={() => {
+                setGroupName('');
+                setSelectedGroupPhones([]);
+                setGroupContactSearch('');
+                setCreateGroupError('');
+                setShowCreateGroupModal(true);
+              }}
+              className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/60 transition cursor-pointer"
+              title="Create WhatsApp Group"
+            >
+              + New Group
+            </button>
+                </div>
+              </div>
 
         <div className="flex-1 overflow-y-auto bg-slate-50 dark:bg-slate-800">
           {conversations
+            .filter((c) => {
+              if (chatFilter === 'unread' && !(c.unreadCount > 0)) return false;
+              if (chatFilter === 'groups' && !c.isGroup) return false;
+              return true;
+            })
             .filter((c) =>
               !searchQuery ||
               c.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -941,9 +1043,13 @@ export default function WhatsAppWebApiMessenger() {
                         chat.id === activeChatId ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-600'
                       }`}
                     >
-                      {chat.initials || (chat.name || chat.phone || 'WA').substring(0, 2).toUpperCase()}
-                    </div>
-                  </div>
+                      {chat.avatarUrl ? (
+                        <img src={chat.avatarUrl} alt={chat.name || 'Avatar'} className="w-full h-full object-cover rounded-full" />
+                      ) : (
+                        chat.initials || (chat.name || chat.phone || 'WA').substring(0, 2).toUpperCase()
+                      )}
+                          </div>
+                        </div>
                   <div className="flex-1 min-w-0 flex flex-col justify-center">
                     <div className="flex justify-between items-start mb-0.5">
                       <h4 className={`text-[14px] truncate pr-2 ${chat.id === activeChatId ? 'text-emerald-950 font-bold' : 'text-slate-800 font-semibold'}`}>
@@ -954,7 +1060,7 @@ export default function WhatsAppWebApiMessenger() {
                           {chat.timestamp}
                         </span>
                       )}
-                    </div>
+                          </div>
                     <div className="flex justify-between items-center">
                       <p className={`text-[13px] truncate flex items-center gap-1 ${chat.unreadCount > 0 ? 'text-slate-800 font-semibold' : 'text-slate-500 font-medium'}`}>
                         {isFromMe && <CheckCheck className="w-3.5 h-3.5 flex-shrink-0 text-emerald-500" />}
@@ -965,24 +1071,27 @@ export default function WhatsAppWebApiMessenger() {
                           {chat.unreadCount}
                         </span>
                       )}
-                    </div>
-                  </div>
-                </div>
+                          </div>
+                        </div>
+                      </div>
               );
             })}
-        </div>
-      </div>
+              </div>
+            </div>
 
       {/* ── CHAT AREA ────────────────────────────────────────────────── */}
       <div className="flex-1 flex flex-col overflow-hidden">
         <div
-          className="bg-white dark:bg-slate-900 px-6 py-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-700 flex-shrink-0 shadow-sm cursor-pointer hover:bg-slate-50 transition-colors"
-          onClick={() => activeContact && setShowContactInfo(!showContactInfo)}
+          className="bg-white dark:bg-slate-900 px-6 py-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-700 flex-shrink-0 shadow-sm"
         >
           {activeContact ? (
             <div className="flex items-center gap-4">
-              <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-100 to-teal-100 flex items-center justify-center text-emerald-700 font-bold shrink-0 shadow-sm border border-emerald-200/50">
-                {activeContact.initials || (activeContact.name || activeContact.phone).substring(0, 2).toUpperCase()}
+              <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-100 to-teal-100 flex items-center justify-center text-emerald-700 font-bold shrink-0 shadow-sm border border-emerald-200/50 overflow-hidden">
+                {activeContact.avatarUrl ? (
+                  <img src={activeContact.avatarUrl} alt={activeContact.name || 'Group'} className="w-full h-full object-cover" />
+                ) : (
+                  activeContact.initials || (activeContact.name || activeContact.phone).substring(0, 2).toUpperCase()
+                )}
               </div>
               <div className="flex flex-col justify-center">
                 <h2 className="text-[15px] font-bold text-slate-800 dark:text-slate-100 leading-tight mb-0.5">
@@ -990,6 +1099,19 @@ export default function WhatsAppWebApiMessenger() {
                 </h2>
                 <div className="flex items-center gap-2">
                   <span className="text-[12px] text-slate-500 font-medium">{activeContact.phone}</span>
+                  {activeContact.isGroup && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGroupDescInput('');
+                        setGroupSettingsMsg('');
+                        setShowGroupSettingsModal(true);
+                      }}
+                      className="text-[11px] bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full font-semibold border border-emerald-200 hover:bg-emerald-100 cursor-pointer"
+                    >
+                      Group Settings
+                    </button>
+                  )}
                   {(user?.role === 'admin' || user?.role === 'manager') && activeContact.addedByName && (
                     <button
                       onClick={(e) => {
@@ -1013,17 +1135,19 @@ export default function WhatsAppWebApiMessenger() {
                       {activeContact.enquiry_id || `#${activeContact.enquiryId}`}
                     </button>
                   )}
-                </div>
-              </div>
-            </div>
+                      </div>
+                    </div>
+                  </div>
           ) : (
             <div className="text-sm font-medium text-slate-400">Select a conversation to start messaging</div>
           )}
-        </div>
+              </div>
 
         {activeContact ? (
           <>
             <GatewayMessageList
+              isGroup={Boolean(activeContact?.isGroup)}
+              isGroup={Boolean(activeContact?.isGroup)}
               messages={activeContact.messages || []}
               activeChatId={activeContact.id}
               contactName={activeContact.name || activeContact.phone}
@@ -1048,11 +1172,11 @@ export default function WhatsAppWebApiMessenger() {
                       style={{ color: replyingTo.fromMe ? '#06cf9c' : '#e542a3' }}
                     >
                       {replyingTo.fromMe ? 'You' : (activeContact.name || activeContact.phone)}
-                    </div>
+                          </div>
                     <div className="text-xs text-[#667781] truncate">
                       {replyingTo.hasMedia && !replyingTo.body ? '📎 Media' : (replyingTo.body || 'Media')}
-                    </div>
-                  </div>
+                          </div>
+                        </div>
                   <button
                     type="button"
                     onClick={() => setReplyingTo(null)}
@@ -1061,8 +1185,8 @@ export default function WhatsAppWebApiMessenger() {
                   >
                     <X className="w-4 h-4" />
                   </button>
-                </div>
-              </div>
+                      </div>
+                    </div>
             )}
 
             {/* Pending file preview */}
@@ -1075,11 +1199,11 @@ export default function WhatsAppWebApiMessenger() {
                     <FileText className="w-5 h-5 text-emerald-600" />
                   )}
                   <span className="font-medium text-slate-700 truncate">{pendingFile.filename}</span>
-                </div>
+                      </div>
                 <button onClick={() => setPendingFile(null)} className="p-1 text-slate-500 hover:text-slate-800">
                   <X className="w-4 h-4" />
                 </button>
-              </div>
+                    </div>
             )}
 
             {/* Input bar */}
@@ -1095,9 +1219,9 @@ export default function WhatsAppWebApiMessenger() {
                 {showEmojiPicker && (
                   <div className="absolute bottom-12 left-0 z-30">
                     <EmojiPicker onEmojiClick={(e) => setMessageText((p) => p + e.emoji)} />
-                  </div>
+                        </div>
                 )}
-              </div>
+                    </div>
 
               <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileChange} />
               <button
@@ -1138,36 +1262,10 @@ export default function WhatsAppWebApiMessenger() {
         ) : (
           <div className="flex-1 flex items-center justify-center bg-[#efeae2] text-slate-500 text-sm">
             Choose a contact from the left to view messages.
-          </div>
+                </div>
         )}
-      </div>
-
-      {/* ── CONTACT INFO SIDEBAR ─────────────────────────────────────── */}
-      {showContactInfo && activeContact && (
-        <div className="w-[300px] bg-white border-l border-slate-200 p-5 flex flex-col gap-4 overflow-y-auto">
-          <div className="flex items-center justify-between">
-            <h3 className="font-bold text-slate-800 text-sm">Contact Info</h3>
-            <button onClick={() => setShowContactInfo(false)} className="text-slate-400 hover:text-slate-700">
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="flex flex-col items-center text-center py-4 border-b">
-            <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xl mb-2">
-              {activeContact.initials || (activeContact.name || activeContact.phone).substring(0, 2).toUpperCase()}
             </div>
-            <div className="font-bold text-slate-800">{activeContact.name}</div>
-            <div className="text-xs text-slate-500">{activeContact.phone}</div>
-          </div>
-          {(activeContact.rawEnquiryId || activeContact.enquiry_id || activeContact.enquiryId) && (
-            <button
-              onClick={() => handleViewLead(activeContact.rawEnquiryId || activeContact.enquiry_id || activeContact.enquiryId)}
-              className="w-full py-2 rounded-lg bg-blue-50 text-blue-600 text-xs font-semibold hover:bg-blue-100"
-            >
-              View Lead {activeContact.enquiry_id || `#${activeContact.enquiryId}`}
-            </button>
-          )}
-        </div>
-      )}
+
 
       {/* ── TEMPLATE MODAL (Dropdown + WhatsApp Preview, matching /whatsapp-web) ── */}
       {showTemplateModal && (
@@ -1182,11 +1280,11 @@ export default function WhatsAppWebApiMessenger() {
                 >
                   + Manage Templates
                 </Link>
-              </div>
+                    </div>
               <button onClick={() => setShowTemplateModal(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
               </button>
-            </div>
+                  </div>
 
             <div className="p-6 flex flex-col gap-5 bg-slate-50 overflow-y-auto">
               {/* Dropdown Selection */}
@@ -1195,7 +1293,7 @@ export default function WhatsAppWebApiMessenger() {
                 {gatewayTemplates.length === 0 ? (
                   <div className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm text-slate-500">
                     No templates found. Create one in Manage Templates first.
-                  </div>
+                        </div>
                 ) : (
                   <select
                     className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-[#00a884]/20 focus:border-[#00a884] outline-none transition-all text-sm font-semibold text-slate-700 cursor-pointer shadow-sm"
@@ -1213,7 +1311,7 @@ export default function WhatsAppWebApiMessenger() {
                     ))}
                   </select>
                 )}
-              </div>
+                    </div>
 
               {/* Variables (if any) */}
               {selectedTemplate && Object.keys(templateVars).length > 0 && (
@@ -1228,9 +1326,9 @@ export default function WhatsAppWebApiMessenger() {
                         onChange={(e) => setTemplateVars((prev) => ({ ...prev, [k]: e.target.value }))}
                         className="flex-1 px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-[#00a884]"
                       />
-                    </div>
+                          </div>
                   ))}
-                </div>
+                      </div>
               )}
 
               {/* Preview Box */}
@@ -1250,7 +1348,7 @@ export default function WhatsAppWebApiMessenger() {
                         <svg viewBox="0 0 8 13" width="8" height="13">
                           <path opacity="1" fill="currentColor" d="M1.533 3.118L8 12.114V1H2.814C1.042 1 .474 2.026 1.533 3.118z"></path>
                         </svg>
-                      </div>
+                            </div>
 
                       <div className="p-2.5">
                         {selectedTemplate.type === 'image' && selectedTemplate.media?.url && (
@@ -1271,11 +1369,11 @@ export default function WhatsAppWebApiMessenger() {
                           <div className="flex items-center gap-2.5 bg-slate-100 p-2.5 rounded-lg mb-2">
                             <div className="w-8 h-8 rounded bg-rose-500 text-white flex items-center justify-center text-[10px] font-bold shrink-0">
                               DOC
-                            </div>
+                                  </div>
                             <span className="text-xs font-semibold text-slate-700 truncate">
                               {selectedTemplate.media.filename || 'Document'}
                             </span>
-                          </div>
+                                </div>
                         )}
 
                         <div className="whitespace-pre-wrap text-slate-800 leading-relaxed text-[14px] px-1">
@@ -1283,20 +1381,20 @@ export default function WhatsAppWebApiMessenger() {
                             /\{\{([a-zA-Z0-9_]+)\}\}/g,
                             (_, key) => templateVars[key] || `{{${key}}}`
                           )}
-                        </div>
+                              </div>
                         <div className="text-right text-[10px] text-slate-400 mt-1 px-1">
                           {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              </div>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
-                  </div>
                 ) : (
                   <div className="h-[180px] flex items-center justify-center text-slate-400 text-sm border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/50">
                     Select a template to view the preview
-                  </div>
+                        </div>
                 )}
-              </div>
-            </div>
+                    </div>
+                  </div>
 
             {/* Footer Actions */}
             <div className="px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-3 bg-white">
@@ -1314,9 +1412,9 @@ export default function WhatsAppWebApiMessenger() {
                 <Send className="w-4 h-4" />
                 {sendingMessage ? 'Sending...' : 'Send Template'}
               </button>
-            </div>
-          </div>
-        </div>
+                  </div>
+                </div>
+              </div>
       )}
 
       {showResetConfirm && (
@@ -1348,6 +1446,254 @@ export default function WhatsAppWebApiMessenger() {
           enquiry={viewingEnquiry}
           onClose={() => setIsLeadDrawerOpen(false)}
         />
+      )}
+
+      {showCreateGroupModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                Create WhatsApp Group
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowCreateGroupModal(false)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg leading-none cursor-pointer"
+              >
+                ✕
+              </button>
+                  </div>
+            <div className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  Group Name
+                </label>
+                <input
+                  type="text"
+                  value={groupName}
+                  onChange={(e) => setGroupName(e.target.value)}
+                  placeholder="Enter group name..."
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                    </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                    Select Participants ({selectedGroupPhones.length} selected)
+                  </label>
+                      </div>
+                <input
+                  type="text"
+                  value={groupContactSearch}
+                  onChange={(e) => setGroupContactSearch(e.target.value)}
+                  placeholder="Search contacts..."
+                  className="w-full px-3 py-1.5 mb-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <div className="max-h-52 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700 divide-y divide-slate-100 dark:divide-slate-800">
+                  {conversations
+                    .filter((c) => !c.isGroup && c.phone)
+                    .filter((c) => {
+                      const q = groupContactSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        String(c.name || '').toLowerCase().includes(q) ||
+                        String(c.phone || '').toLowerCase().includes(q)
+                      );
+                    })
+                    .map((c) => {
+                      const checked = selectedGroupPhones.includes(c.phone);
+                      return (
+                        <label
+                          key={c.id}
+                          className="flex items-center gap-3 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => {
+                              setSelectedGroupPhones((prev) =>
+                                prev.includes(c.phone)
+                                  ? prev.filter((p) => p !== c.phone)
+                                  : [...prev, c.phone]
+                              );
+                            }}
+                            className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
+                              {c.name || c.phone}
+                            </p>
+                            <p className="text-xs text-slate-500 truncate">{c.phone}</p>
+                                </div>
+                        </label>
+                      );
+                    })}
+                      </div>
+                    </div>
+
+              {createGroupError && (
+                <p className="text-xs text-red-600 dark:text-red-400">{createGroupError}</p>
+              )}
+                  </div>
+            <div className="flex items-center justify-end gap-2 px-5 py-3.5 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setShowCreateGroupModal(false)}
+                className="px-4 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={creatingGroup}
+                onClick={async () => {
+                  if (!groupName.trim()) {
+                    setCreateGroupError('Please enter a group name.');
+                    return;
+                  }
+                  if (selectedGroupPhones.length === 0) {
+                    setCreateGroupError('Please select at least one participant.');
+                    return;
+                  }
+                  setCreatingGroup(true);
+                  setCreateGroupError('');
+                  try {
+                    const res = await fetch('/api/whatsapp-gateway/groups', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        subject: groupName.trim(),
+                        participants: selectedGroupPhones,
+                      }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                      throw new Error(data?.error?.message || data?.error || 'Failed to create group');
+                    }
+                    setShowCreateGroupModal(false);
+                    setChatFilter('groups');
+                    await syncChatsAndContacts();
+                  } catch (err) {
+                    setCreateGroupError(err?.message || 'Failed to create group');
+                  } finally {
+                    setCreatingGroup(false);
+                  }
+                }}
+                className="px-4 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+              >
+                {creatingGroup ? 'Creating...' : 'Create Group'}
+              </button>
+                  </div>
+                </div>
+              </div>
+      )}
+      {showGroupSettingsModal && activeContact?.isGroup && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                Group Settings — {activeContact.name}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowGroupSettingsModal(false)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg leading-none cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  Change Group Icon
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={groupSettingsSaving}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setGroupSettingsSaving(true);
+                    setGroupSettingsMsg('');
+                    try {
+                      const base64 = await new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = () => resolve(String(reader.result || ''));
+                        reader.onerror = reject;
+                        reader.readAsDataURL(file);
+                      });
+                      const res = await fetch(
+                        `/api/whatsapp-gateway/groups/${encodeURIComponent(activeContact.jid || activeContact.id)}`,
+                        {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ action: 'picture', image: base64 }),
+                        }
+                      );
+                      const data = await res.json();
+                      if (!res.ok) throw new Error(data?.error?.message || data?.error || 'Failed to update icon');
+                      setGroupSettingsMsg('Group icon updated!');
+                    } catch (err) {
+                      setGroupSettingsMsg(err?.message || 'Failed to update icon');
+                    } finally {
+                      setGroupSettingsSaving(false);
+                    }
+                  }}
+                  className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  Group Description
+                </label>
+                <textarea
+                  rows={3}
+                  value={groupDescInput}
+                  onChange={(e) => setGroupDescInput(e.target.value)}
+                  placeholder="Enter group description..."
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <button
+                  type="button"
+                  disabled={groupSettingsSaving}
+                  onClick={async () => {
+                    setGroupSettingsSaving(true);
+                    setGroupSettingsMsg('');
+                    try {
+                      const res = await fetch(
+                        `/api/whatsapp-gateway/groups/${encodeURIComponent(activeContact.jid || activeContact.id)}`,
+                        {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ action: 'description', description: groupDescInput }),
+                        }
+                      );
+                      const data = await res.json();
+                      if (!res.ok) throw new Error(data?.error?.message || data?.error || 'Failed to update description');
+                      setGroupSettingsMsg('Group description updated!');
+                    } catch (err) {
+                      setGroupSettingsMsg(err?.message || 'Failed to update description');
+                    } finally {
+                      setGroupSettingsSaving(false);
+                    }
+                  }}
+                  className="mt-2 px-4 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                >
+                  {groupSettingsSaving ? 'Saving...' : 'Save Description'}
+                </button>
+              </div>
+
+              {groupSettingsMsg && (
+                <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                  {groupSettingsMsg}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

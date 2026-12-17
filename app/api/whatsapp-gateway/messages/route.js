@@ -92,12 +92,18 @@ function mapGatewayMessage(row) {
       }))
     : [];
 
+  const senderJid = raw?.key?.participant || raw?.participant || '';
+  const senderPhone = String(senderJid).split('@')[0].split(':')[0];
+  const senderName = raw?.pushName || senderPhone || null;
+
   return {
     dbId: row.id,
     id: row.message_id || String(row.id),
     _serialized: row.message_id || String(row.id),
     body: isDeleted ? '' : (row.message_text || fallbackText || ''),
     fromMe: row.direction === 'out',
+    senderName,
+    senderPhone: senderPhone || null,
     timestamp: ts,
     type: normType,
     hasMedia: ['image', 'video', 'document', 'ptt', 'sticker'].includes(normType),

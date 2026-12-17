@@ -68,7 +68,33 @@ function TextWithLinks({ text }) {
   return <div className="break-words" dangerouslySetInnerHTML={{ __html: escaped }} />;
 }
 
+const SENDER_COLORS = [
+  '#e542a3',
+  '#1fa855',
+  '#0295a9',
+  '#7f66ff',
+  '#d97706',
+  '#dc2626',
+  '#2563eb',
+];
+
+function getSenderColor(name = '') {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return SENDER_COLORS[Math.abs(hash) % SENDER_COLORS.length];
+}
+
+function getInitials(name = '') {
+  const parts = String(name).trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
 export default function GatewayMessageList({
+  isGroup = false,
   messages = [],
   activeChatId,
   contactName,
@@ -150,10 +176,19 @@ export default function GatewayMessageList({
             )}
 
             <div
-              className={`flex ${fromMe ? 'justify-end' : 'justify-start'} group relative ${msg.reactions?.length > 0 ? 'mb-3' : 'mb-1'}`}
+              className={`flex ${fromMe ? 'justify-end' : 'justify-start items-start gap-2'} group relative ${msg.reactions?.length > 0 ? 'mb-3' : 'mb-1'}`}
               onMouseEnter={() => setHoveredMsgId(msgId)}
               onMouseLeave={() => setHoveredMsgId(null)}
             >
+              {isGroup && !fromMe && (
+                <div
+                  className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 mb-0.5 shadow-sm"
+                  style={{ backgroundColor: getSenderColor(msg.senderName || 'User') }}
+                  title={msg.senderName || 'Member'}
+                >
+                  {getInitials(msg.senderName || 'U')}
+                </div>
+              )}
               <div
                 className="relative max-w-[78%] md:max-w-[65%] px-2.5 py-1.5 text-[14.2px] leading-snug"
                 style={{
@@ -274,6 +309,16 @@ export default function GatewayMessageList({
                       <Trash2 className="w-4 h-4" /> Delete
                     </button>
                   </div>
+                )}
+
+                {/* Group sender name */}
+                {isGroup && !fromMe && msg.senderName && (
+                  <p
+                    className="text-[11px] font-semibold mb-0.5 leading-tight"
+                    style={{ color: getSenderColor(msg.senderName) }}
+                  >
+                    {msg.senderName}
+                  </p>
                 )}
 
                 {/* Quoted message */}
