@@ -11,7 +11,7 @@ import GatewaySetup from '@/components/whatsapp-api/GatewaySetup';
 import GatewayMessageList from '@/components/whatsapp-api/GatewayMessageList';
 import { useApp } from '@/context/AppContext';
 import UserDetailsDrawer from '@/components/UserDetailsDrawer';
-import LeadDetailsDrawer from '@/components/LeadDetailsDrawer';
+import LeadPreviewDrawer from '@/components/LeadPreviewDrawer';
 import ConfirmModal from '@/components/ConfirmModal';
 
 function formatShortTime(ts) {
@@ -874,13 +874,6 @@ export default function WhatsAppWebApiMessenger() {
           </div>
         </div>
 
-        <div className="px-5 py-3 border-b bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between flex-shrink-0">
-          <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">Recent Conversations</h3>
-          <span className="bg-emerald-100 text-emerald-700 text-xs font-bold px-2 py-0.5 rounded-full">
-            {conversations.length}
-          </span>
-        </div>
-
         <div className="p-4 border-b bg-white dark:bg-slate-900 flex-shrink-0">
           <div className="relative group">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-emerald-500" />
@@ -996,7 +989,7 @@ export default function WhatsAppWebApiMessenger() {
                       }}
                       className="text-[9px] bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider border border-blue-100 hover:bg-blue-100"
                     >
-                      Lead {activeContact.enquiry_id || `#${activeContact.enquiryId}`}
+                      {activeContact.enquiry_id || `#${activeContact.enquiryId}`}
                     </button>
                   )}
                 </div>
@@ -1329,11 +1322,12 @@ export default function WhatsAppWebApiMessenger() {
         onClose={() => setIsUserDrawerOpen(false)}
       />
 
-      <LeadDetailsDrawer
-        enquiry={viewingEnquiry}
-        isOpen={isLeadDrawerOpen}
-        onClose={() => setIsLeadDrawerOpen(false)}
-      />
+      {isLeadDrawerOpen && (
+        <LeadPreviewDrawer
+          enquiry={viewingEnquiry}
+          onClose={() => setIsLeadDrawerOpen(false)}
+        />
+      )}
     </div>
   );
 }

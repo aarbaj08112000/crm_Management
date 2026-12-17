@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { RefreshCcw, Plus, Reply, Loader2, File, FileText, Film, FileArchive, FileType } from 'lucide-react';
+import { RefreshCcw, Plus, Reply, Loader2, File, FileText, Film, FileArchive, FileType, Mail } from 'lucide-react';
 import EmailThreadModal from '../EmailThreadModal';
 
 const getFileIcon = (att) => {
@@ -116,7 +116,17 @@ export default function EmailsTab({ lead }) {
             Loading emails...
           </div>
         ) : emails.length === 0 ? (
-          <div className="text-center text-slate-500 text-sm mt-10">No emails found.</div>
+          <div className="flex flex-col items-center justify-center text-center p-12 border border-slate-100 dark:border-slate-800 rounded-xl bg-slate-50/40 dark:bg-slate-900/40 mt-2">
+            <div className="w-12 h-12 rounded-full bg-blue-50 dark:bg-blue-900/30 text-[var(--color-blue-600)] flex items-center justify-center mb-3">
+              <Mail className="w-5 h-5" />
+            </div>
+            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100 mb-1">
+              No Emails Found
+            </h3>
+            <p className="text-xs text-slate-500 max-w-xs leading-relaxed">
+              You haven&apos;t sent or received any emails for this lead yet. Use the &quot;Email&quot; button to send one.
+            </p>
+          </div>
         ) : (
           emails.map((email) => {
             const date = new Date(email.sent_at).toLocaleString();

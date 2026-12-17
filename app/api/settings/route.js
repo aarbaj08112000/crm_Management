@@ -22,19 +22,19 @@ export async function GET() {
 export async function PUT(request) {
   try {
     const data = await request.json();
-    const { company_code, lead_code, project_name, company_name } = data;
+    const { company_code, lead_code, project_name, company_name, address = '', gst_number = '' } = data;
 
     const [existing] = await pool.query('SELECT id FROM company_settings LIMIT 1');
     
     if (existing.length > 0) {
       await pool.query(
-        'UPDATE company_settings SET company_code = ?, lead_code = ?, project_name = ?, company_name = ? WHERE id = ?',
-        [company_code, lead_code, project_name, company_name, existing[0].id]
+        'UPDATE company_settings SET company_code = ?, lead_code = ?, project_name = ?, company_name = ?, address = ?, gst_number = ? WHERE id = ?',
+        [company_code, lead_code, project_name, company_name, address, gst_number, existing[0].id]
       );
     } else {
       await pool.query(
-        'INSERT INTO company_settings (company_code, lead_code, project_name, company_name) VALUES (?, ?, ?, ?)',
-        [company_code, lead_code, project_name, company_name]
+        'INSERT INTO company_settings (company_code, lead_code, project_name, company_name, address, gst_number) VALUES (?, ?, ?, ?, ?, ?)',
+        [company_code, lead_code, project_name, company_name, address, gst_number]
       );
     }
 

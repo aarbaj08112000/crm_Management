@@ -7,7 +7,13 @@ export const dynamic = 'force-dynamic';
 export async function GET(req, { params }) {
   try {
     const { id } = await params;
-    const [enquiries] = await pool.query('SELECT * FROM enquiries WHERE enquiry_id = ?', [id]);
+    const [enquiries] = await pool.query(
+      `SELECT e.*, u.user_name as assignee_name
+       FROM enquiries e
+       LEFT JOIN user_master u ON e.assigned_to = u.user_id
+       WHERE e.enquiry_id = ?`,
+      [id]
+    );
     if (enquiries.length === 0) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     return NextResponse.json(enquiries[0]);
   } catch (error) {

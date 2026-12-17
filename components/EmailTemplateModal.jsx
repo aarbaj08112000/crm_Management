@@ -108,7 +108,7 @@ export default function EmailTemplateModal({ template, onClose, isViewMode = fal
     <div className="fixed inset-0 z-[100] flex justify-end overflow-hidden">
       {/* Backdrop */}
       <div 
-        className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity animate-in fade-in duration-300"
+        className="fixed inset-0 bg-black/40 transition-opacity animate-in fade-in duration-300"
         onClick={() => onClose()}
       />
       
@@ -242,7 +242,7 @@ export default function EmailTemplateModal({ template, onClose, isViewMode = fal
         </div>
 
         {/* Footer */}
-        <div className="px-8 py-5 bg-white dark:bg-slate-900 border-t border-slate-100 flex items-center justify-end">
+        <div className="px-8 py-5 bg-white dark:bg-slate-900 border-t border-slate-100 flex items-center justify-start">
           <div className="flex items-center gap-3">
             <button
               onClick={() => onClose()}

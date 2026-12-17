@@ -373,11 +373,14 @@ export default function GatewayMessageList({
                 {/* Footer time + ack (inline float-right for compact WhatsApp layout) */}
                 <span className="inline-flex items-center gap-1 float-right ml-2.5 mt-1.5 text-[11px] text-[#667781] select-none leading-none">
                   <span>{formatTime(msg.timestamp)}</span>
-                  {fromMe && !msg.isDeleted && (
-                    <span className={msg.ack >= 3 ? 'text-[#53bdeb] font-bold' : 'text-[#667781]'}>
-                      {msg.ack >= 2 ? '✓✓' : '✓'}
-                    </span>
-                  )}
+                  {fromMe && !msg.isDeleted && (() => {
+                    const ack = msg.ack ?? (msg.status === 'read' || msg.status === 'played' ? 3 : msg.status === 'delivered' ? 2 : 1);
+                    return (
+                      <span className={ack >= 3 ? 'text-[#53bdeb] font-bold' : 'text-[#667781]'}>
+                        {ack >= 2 ? '✓✓' : '✓'}
+                      </span>
+                    );
+                  })()}
                 </span>
 
                 {/* Reactions (WhatsApp overlapping pill) */}

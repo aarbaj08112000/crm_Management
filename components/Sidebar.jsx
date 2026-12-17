@@ -2,6 +2,7 @@
 
 // v2.0 - New Premium Layout
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -23,11 +24,12 @@ import {
   Clock,
   Mic,
   CalendarDays,
-  Shield
+  Shield,
+  Search
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-const GROUP_ORDER = ['MAIN', 'MANAGEMENT', 'COMMUNICATION', 'TEMPLATES', 'SYSTEM', 'SETTINGS'];
+const GROUP_ORDER = ['MAIN', 'MANAGEMENT', 'COMMUNICATION', 'REPORTS', 'TEMPLATES', 'SYSTEM', 'SETTINGS'];
 
 const navigation = [
   {
@@ -42,6 +44,7 @@ const navigation = [
     items: [
       { name: 'Add Enquiry', href: '/add', icon: UserPlus },
       { name: 'Enquiry List', href: '/list', icon: ListOrdered },
+      { name: 'Quotations', href: '/quotations', icon: FileText },
     ]
   },
   {
@@ -51,6 +54,12 @@ const navigation = [
       { name: 'Email Logs', href: '/email-logs', icon: Mail },
       { name: 'Scheduled Emails', href: '/scheduled-emails', icon: Clock },
       { name: 'Contacts', href: '/contacts', icon: ClipboardList },
+    ]
+  },
+  {
+    group: 'REPORTS',
+    items: [
+      { name: 'Reports', href: '/reports', icon: BarChart3 },
     ]
   },
   {
@@ -80,6 +89,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, user, permissions
   const pathname = usePathname();
   const router = useRouter();
   const { companySettings } = useApp();
+  const [menuSearch, setMenuSearch] = useState('');
 
   const handleLogout = async () => {
     try {
@@ -182,16 +192,48 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, user, permissions
 
         </div>
 
+        {/* Jump to module search */}
+        {!isCollapsed && (
+          <div className="px-3 pt-3 pb-1">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={menuSearch}
+                onChange={(e) => setMenuSearch(e.target.value)}
+                placeholder="Jump to module..."
+                className="w-full pl-8 pr-3 py-2 text-xs rounded-lg bg-slate-800/70 dark:bg-zinc-900 border border-slate-700/60 dark:border-zinc-800 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-[var(--color-blue-600)]"
+              />
+            </div>
+          </div>
+        )}
+
         {/* Navigation Items */}
-        <nav className="flex-1 overflow-y-auto custom-scrollbar px-3 pt-4 pb-6 space-y-6">
-          {filteredNavigation.map((group, groupIdx) => (
-            <div key={group.group} className={cn("mb-4", groupIdx === 0 && "mt-1")}>
+        <nav className="flex-1 overflow-y-auto custom-scrollbar px-3 pt-3 pb-6 space-y-5">
+          {filteredNavigation
+            .map((group) => ({
+              ...group,
+              items: menuSearch.trim()
+                ? group.items.filter((item) =>
+                    item.name.toLowerCase().includes(menuSearch.trim().toLowerCase())
+                  )
+                : group.items,
+            }))
+            .filter((group) => group.items.length > 0)
+            .map((group, groupIdx) => (
+            <div
+              key={group.group}
+              className={cn(
+                "mb-3",
+                groupIdx === 0 ? "mt-1" : "pt-3 border-t border-slate-800/70 dark:border-zinc-800/80"
+              )}
+            >
               {!isCollapsed && (
-                <h3 className="px-4 text-[10px] font-bold text-slate-500 uppercase tracking-[0.15em] mb-2">
+                <h3 className="px-3 text-[10px] font-bold text-blue-400 uppercase tracking-[0.14em] mb-1.5">
                   {group.group}
                 </h3>
               )}
-              <div className="space-y-1">
+              <div className="space-y-0.5">
                 {group.items.map((item, itemIdx) => {
                   const Icon = item.icon;
                   const isActive = pathname === item.href;
@@ -200,25 +242,22 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, user, permissions
                       key={`${item.href}-${itemIdx}`}
                       href={item.href}
                       className={cn(
-                        "flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group relative",
+                        "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150 group relative",
                         isActive
-                          ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20"
-                          : "hover:bg-slate-800 hover:text-white",
+                          ? "bg-[var(--color-blue-600)] text-white shadow-md shadow-blue-600/20"
+                          : "text-slate-100 hover:bg-slate-800/80 hover:text-white",
                         isCollapsed && "justify-center px-0"
                       )}
                       title={isCollapsed ? item.name : ""}
                     >
                       <Icon className={cn(
-                        "w-5 h-5 shrink-0 transition-colors",
-                        isActive ? "text-white" : "text-slate-400 group-hover:text-blue-400"
+                        "w-4 h-4 shrink-0 transition-colors",
+                        isActive ? "text-white" : "text-slate-400 group-hover:text-white"
                       )} />
                       {!isCollapsed && (
-                        <span className="text-sm font-semibold tracking-wide whitespace-nowrap">
+                        <span className="text-[13px] font-medium whitespace-nowrap">
                           {item.name}
                         </span>
-                      )}
-                      {isActive && !isCollapsed && (
-                        <div className="absolute right-3 w-1.5 h-1.5 bg-white dark:bg-slate-900/40 rounded-full" />
                       )}
                     </Link>
                   );

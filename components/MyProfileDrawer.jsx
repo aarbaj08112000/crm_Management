@@ -30,7 +30,7 @@ export default function MyProfileDrawer({ isOpen, onClose, userId, onEdit }) {
 
   return (
     <>
-      <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100]" onClick={onClose} />
+      <div className="fixed inset-0 bg-black/40 z-[100]" onClick={onClose} />
       <div className="fixed top-0 right-0 h-full w-full max-w-md bg-white dark:bg-slate-900 shadow-2xl z-[110] flex flex-col">
 
         {/* Header */}

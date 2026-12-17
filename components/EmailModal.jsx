@@ -11,7 +11,7 @@ import SidePanelHeader from './SidePanelHeader';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 
-export default function EmailModal({ enquiry, onClose }) {
+export default function EmailModal({ enquiry, onClose, initialSubject, initialBody, initialAttachments = [] }) {
   const { showToast, showLoader, companySettings } = useApp();
   const companyName = companySettings?.company_name || 'Code Crafter';
 
@@ -23,9 +23,9 @@ export default function EmailModal({ enquiry, onClose }) {
   const [sendType, setSendType] = useState('Instant');
   const [scheduledAt, setScheduledAt] = useState('');
   const [hasPendingSchedule, setHasPendingSchedule] = useState(false);
-  const [subject, setSubject] = useState(`Follow up: Regarding your enquiry - ${enquiry.name}`);
-  const [message, setMessage] = useState(`<p>Hello ${enquiry.name},</p><p><br></p><p>Thank you for reaching out. We would like to follow up on your enquiry regarding ${enquiry.type || 'our services'}.</p><p><br></p><p>Please let us know if you have any questions.</p><p><br></p><p>Best regards,<br>${companyName} Team</p>`);
-  const [attachments, setAttachments] = useState([]);
+  const [subject, setSubject] = useState(initialSubject || `Follow up: Regarding your enquiry - ${enquiry.name}`);
+  const [message, setMessage] = useState(initialBody || `<p>Hello ${enquiry.name},</p><p><br></p><p>Thank you for reaching out. We would like to follow up on your enquiry regarding ${enquiry.type || 'our services'}.</p><p><br></p><p>Please let us know if you have any questions.</p><p><br></p><p>Best regards,<br>${companyName} Team</p>`);
+  const [attachments, setAttachments] = useState(initialAttachments);
   const [templateAttachments, setTemplateAttachments] = useState([]);
   const [users, setUsers] = useState([]);
   const [templates, setTemplates] = useState([]);
@@ -240,7 +240,7 @@ export default function EmailModal({ enquiry, onClose }) {
     <div className="fixed inset-0 z-[100] flex justify-end overflow-hidden">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity animate-in fade-in duration-300"
+        className="fixed inset-0 bg-black/40 transition-opacity animate-in fade-in duration-300"
         onClick={onClose}
       />
 

@@ -40,7 +40,7 @@ export default function UserDetailsDrawer({ isOpen, onClose, userId, onEdit }) {
 
   return (
     <>
-      <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100]" onClick={onClose} />
+      <div className="fixed inset-0 bg-black/40 z-[100]" onClick={onClose} />
       <div className={cn(
         "fixed top-0 right-0 h-full w-full max-w-md bg-white dark:bg-slate-900 shadow-2xl z-[110] transform transition-transform duration-300 ease-in-out flex flex-col",
         isOpen ? "translate-x-0" : "translate-x-full"
@@ -102,9 +102,11 @@ export default function UserDetailsDrawer({ isOpen, onClose, userId, onEdit }) {
                         <span className="bg-rose-50 text-rose-500 border border-rose-200 text-[10px] font-bold px-3 py-1 rounded uppercase tracking-wider">Inactive</span>
                       )}
                       
-                      <button onClick={() => onEdit(data.user)} className="text-slate-400 hover:text-blue-500 transition-colors p-1">
-                        <Pencil className="w-4 h-4" />
-                      </button>
+                      {onEdit && (
+                        <button onClick={() => onEdit(data.user)} className="text-slate-400 hover:text-blue-500 transition-colors p-1">
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
 

@@ -2,6 +2,7 @@
 // Force refresh: 2026-05-12T00:30:00
 
 import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import {
   Search,
   Mail,
@@ -19,7 +20,11 @@ import {
   Check,
   CheckCircle2,
   Plus,
-  PhoneCall
+  PhoneCall,
+  LayoutGrid,
+  List,
+  Phone,
+  ArrowRight,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useCalling } from '@/context/CallingContext';
@@ -33,6 +38,8 @@ import WhatsAppModal from '@/components/WhatsAppModal';
 import WhatsAppRPModal from '@/components/WhatsAppRPModal';
 import EmailThreadModal from '@/components/EmailThreadModal';
 import CallButton from '@/components/calling/CallButton';
+import LeadPreviewDrawer from '@/components/LeadPreviewDrawer';
+import UserDetailsDrawer from '@/components/UserDetailsDrawer';
 
 const statusColors = {
   'Pending': 'text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-900/50 dark:bg-amber-900/20',
@@ -85,6 +92,9 @@ export default function ListPage() {
   const { showToast, showLoader, companySettings } = useApp();
   const [openActionId, setOpenActionId] = useState(null);
   const [openStatusId, setOpenStatusId] = useState(null);
+  const [viewMode, setViewMode] = useState('cards');
+  const [previewEnquiry, setPreviewEnquiry] = useState(null);
+  const [viewingUserId, setViewingUserId] = useState(null);
   const { makeCall, setDialerVisible, setDialerMinimized, setCallState, setCurrentNumber } = useCalling();
 
   const handleVonageCall = async (number, type, id) => {
@@ -264,70 +274,413 @@ export default function ListPage() {
   };
 
   return (
-    <div className="p-8 space-y-6 mb-20 md:mb-0 relative">
+    <div className="p-6 w-full space-y-5 mb-20 md:mb-0 relative">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-blue-600)] mb-0.5">
+            MANAGEMENT / ENQUIRY LIST
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Enquiry Management</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Browse, filter, and follow up on incoming leads with quick call, email, and WhatsApp actions
+          </p>
+        </div>
+
+        <Link
+          href="/add"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--color-blue-600)] hover:opacity-90 text-white text-xs font-semibold shadow-sm transition shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          Add Enquiry
+        </Link>
+      </div>
+
       {/* Filters */}
-      <Card>
-        <CardContent className="p-4">
-          <div className="flex flex-col md:flex-row gap-4">
-            <div className="flex-1 relative group">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within:text-blue-500 transition-colors" />
-              <input
-                type="text"
-                placeholder="Search name or mobile..."
-                value={search}
-                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                className="w-full pl-10 pr-4 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121212] text-slate-900 dark:text-slate-100 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-              />
-            </div>
-            <div className="flex items-center gap-4">
-              <input
-                type="text"
-                placeholder="Filter by Type..."
-                value={type}
-                onChange={(e) => { setType(e.target.value); setPage(1); }}
-                className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white dark:bg-[#121212] text-slate-900 dark:text-slate-100 text-sm w-40"
-              />
+      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+        <div className="flex flex-col lg:flex-row gap-3">
+          <div className="flex-1 relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Search name, lead code, or mobile..."
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+              className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg focus:ring-2 focus:ring-[var(--color-blue-600)] outline-none"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              placeholder="All Types"
+              value={type}
+              onChange={(e) => { setType(e.target.value); setPage(1); }}
+              className="px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-[var(--color-blue-600)] outline-none bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 w-36"
+            />
+            <select
+              value={status}
+              onChange={(e) => { setStatus(e.target.value); setPage(1); }}
+              className="px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-[var(--color-blue-600)] outline-none bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+            >
+              <option value="">All Status</option>
+              <option value="Pending">Pending</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Converted">Converted</option>
+              <option value="Rejected">Rejected</option>
+            </select>
+            {currentUser?.role === 'admin' && (
               <select
-                value={status}
-                onChange={(e) => { setStatus(e.target.value); setPage(1); }}
-                className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white dark:bg-[#121212] text-slate-900 dark:text-slate-100 text-sm"
+                value={assignedTo}
+                onChange={(e) => { setAssignedTo(e.target.value); setPage(1); }}
+                className="px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-[var(--color-blue-600)] outline-none bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium"
               >
-                <option value="">All Status</option>
-                <option value="Pending">Pending</option>
-                <option value="In Progress">In Progress</option>
-                <option value="Converted">Converted</option>
-                <option value="Rejected">Rejected</option>
+                <option value="">All Assignees</option>
+                <option value="unassigned">Unassigned</option>
+                <option value="only_assigned">All Assigned</option>
+                {Array.isArray(users) && users.map(user => (
+                  <option key={user.user_id} value={user.user_id}>
+                    {user.user_name || user.name || 'Unknown'}
+                  </option>
+                ))}
               </select>
-              {currentUser?.role === 'admin' && (
-                <select
-                  value={assignedTo}
-                  onChange={(e) => { setAssignedTo(e.target.value); setPage(1); }}
-                  className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white dark:bg-[#121212] text-slate-900 dark:text-slate-100 text-sm font-medium"
-                >
-                  <option value="">All</option>
-                  <option value="unassigned">Unassigned</option>
-                  <option value="only_assigned">All Assigned</option>
-                  {Array.isArray(users) && users.map(user => (
-                    <option key={user.user_id} value={user.user_id}>
-                      {user.user_name || user.name || 'Unknown'}
-                    </option>
-                  ))}
-                </select>
-              )}
+            )}
+            <div className="flex items-center rounded-lg border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-50 dark:bg-slate-800">
               <button
-                onClick={fetchEnquiries}
-                className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors text-slate-400 dark:text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121212]"
-                title="Refresh"
+                type="button"
+                onClick={() => setViewMode('cards')}
+                className={cn(
+                  'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold transition',
+                  viewMode === 'cards'
+                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700'
+                )}
               >
-                <RefreshCcw className={cn("w-5 h-5", loading && "animate-spin")} />
+                <LayoutGrid className="w-3.5 h-3.5" />
+                Cards
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                className={cn(
+                  'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold transition',
+                  viewMode === 'table'
+                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700'
+                )}
+              >
+                <List className="w-3.5 h-3.5" />
+                Table
+              </button>
+            </div>
+            <button
+              onClick={fetchEnquiries}
+              className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors text-slate-400 hover:text-[var(--color-blue-600)] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+              title="Refresh"
+            >
+              <RefreshCcw className={cn("w-4 h-4", loading && "animate-spin")} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {viewMode === 'cards' ? (
+        <div className="space-y-4">
+          {loading ? (
+            <div className="flex items-center justify-center py-16">
+              <Loader2 className="w-7 h-7 animate-spin text-[var(--color-blue-600)]" />
+            </div>
+          ) : enquiries.length === 0 ? (
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-12 text-center text-sm text-slate-400">
+              No enquiries found.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {enquiries.map((item) => {
+                const st = item.status || 'Pending';
+                const msgKey = item.msg_sent || 'No';
+                return (
+                  <div
+                    key={item.enquiry_id}
+                    className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-4"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewEnquiry(item)}
+                          className="text-[11px] font-semibold text-[var(--color-blue-600)] cursor-pointer"
+                        >
+                          {formatLeadCode(item.enquiry_id, companySettings?.company_name)}
+                        </button>
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={cn(
+                              'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border',
+                              statusColors[st] || statusColors['Pending']
+                            )}
+                          >
+                            {st}
+                          </span>
+                          <div className="relative">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenActionId(openActionId === item.enquiry_id ? null : item.enquiry_id);
+                              }}
+                              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+                            >
+                              <MoreVertical className="w-4 h-4" />
+                            </button>
+                            {openActionId === item.enquiry_id && (
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                className="absolute right-0 mt-1 w-48 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 py-1.5 z-20 text-xs"
+                              >
+                                <Link
+                                  href={`/admin/crm/lead-management/view/${item.enquiry_id}`}
+                                  onClick={() => setOpenActionId(null)}
+                                  className="w-full px-3 py-2 text-left flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700"
+                                >
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-slate-500" /> View Details
+                                </Link>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedEnquiry(item);
+                                    setShowStatusModal(true);
+                                    setOpenActionId(null);
+                                  }}
+                                  className="w-full px-3 py-2 text-left flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700"
+                                >
+                                  <Check className="w-3.5 h-3.5 text-slate-500" /> Update Msg Sent
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedEnquiry(item);
+                                    setShowAssignModal(true);
+                                    setOpenActionId(null);
+                                  }}
+                                  className="w-full px-3 py-2 text-left flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700"
+                                >
+                                  <UserPlus className="w-3.5 h-3.5 text-slate-500" /> Assign Lead
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedEnquiry(item);
+                                    setShowEditModal(true);
+                                    setOpenActionId(null);
+                                  }}
+                                  className="w-full px-3 py-2 text-left flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700"
+                                >
+                                  <Pencil className="w-3.5 h-3.5 text-slate-500" /> Edit Details
+                                </button>
+                                {item.email && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedEnquiry(item);
+                                        setShowEmailModal(true);
+                                        setOpenActionId(null);
+                                      }}
+                                      className="w-full px-3 py-2 text-left flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700"
+                                    >
+                                      <Mail className="w-3.5 h-3.5 text-slate-500" /> Send Email
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedEnquiry(item);
+                                        setShowEmailThreadModal(true);
+                                        setOpenActionId(null);
+                                      }}
+                                      className="w-full px-3 py-2 text-left flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700"
+                                    >
+                                      <Mail className="w-3.5 h-3.5 text-slate-500" /> View Email Thread
+                                    </button>
+                                  </>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedEnquiry(item);
+                                    setShowWaModal(true);
+                                    setOpenActionId(null);
+                                  }}
+                                  className="w-full px-3 py-2 text-left flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700"
+                                >
+                                  <Plus className="w-3.5 h-3.5 text-slate-500" /> Add WA Number
+                                </button>
+                                {item.mobile_number && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleVonageCall(item.mobile_number, 'LEAD', item.enquiry_id)}
+                                      className="w-full px-3 py-2 text-left flex items-center gap-2 text-[var(--color-blue-600)] hover:bg-blue-50 dark:hover:bg-slate-700"
+                                    >
+                                      <PhoneCall className="w-3.5 h-3.5" /> Call Lead
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedEnquiry(item);
+                                        setShowWaRPModal(true);
+                                        setOpenActionId(null);
+                                      }}
+                                      className="w-full px-3 py-2 text-left flex items-center gap-2 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-700"
+                                    >
+                                      <MessageSquare className="w-3.5 h-3.5" /> WhatsApp RP
+                                    </button>
+                                  </>
+                                )}
+                                <div className="my-1 border-t border-slate-100 dark:border-slate-700" />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedEnquiry(item);
+                                    setShowDeleteModal(true);
+                                    setOpenActionId(null);
+                                  }}
+                                  className="w-full px-3 py-2 text-left flex items-center gap-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" /> Delete
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white leading-snug line-clamp-2">
+                        {item.name}
+                      </h3>
+
+                      <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                        {item.type && (
+                          <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-900/20 text-[var(--color-blue-600)] text-[10px] font-semibold">
+                            {item.type}
+                          </span>
+                        )}
+                        <span
+                          className={cn(
+                            'px-2 py-0.5 rounded-md text-[10px] font-bold uppercase border',
+                            msgSentColors[msgKey] || msgSentColors['No']
+                          )}
+                        >
+                          {msgSentLabels[msgKey] || msgKey}
+                        </span>
+                      </div>
+
+                      <div className="mt-3 space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 truncate">
+                            <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            {item.mobile_number || '—'}
+                          </span>
+                          {item.assignee_name && (
+                            <button
+                              type="button"
+                              onClick={() => item.assigned_to && setViewingUserId(item.assigned_to)}
+                              className="px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-900/20 text-sky-700 dark:text-sky-300 text-[10px] font-semibold shrink-0 hover:bg-sky-100 cursor-pointer"
+                            >
+                              {item.assignee_name}
+                            </button>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 text-slate-400 truncate">
+                          <Mail className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">{item.email || 'Not provided'}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                      <div className="flex items-center gap-1.5">
+                        {item.mobile_number && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleVonageCall(item.mobile_number, 'LEAD', item.enquiry_id)}
+                              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[var(--color-blue-600)] hover:bg-blue-50 dark:hover:bg-slate-800 transition"
+                              title="Call"
+                            >
+                              <PhoneCall className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedEnquiry(item);
+                                setShowWaModal(true);
+                              }}
+                              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-800 transition"
+                              title="WhatsApp"
+                            >
+                              <MessageSquare className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
+                        {item.email && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedEnquiry(item);
+                              setShowEmailModal(true);
+                            }}
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+                            title="Email"
+                          >
+                            <Mail className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setPreviewEnquiry(item)}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-blue-600)] cursor-pointer"
+                      >
+                        View Details
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Cards Pagination */}
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 px-5 py-3 flex items-center justify-between text-xs text-slate-500">
+            <span>
+              Total: <strong className="text-slate-800 dark:text-white">{total}</strong> enquiries (showing {enquiries.length} on page {page})
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-50"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span className="font-semibold text-slate-700 dark:text-slate-200">Page {page}</span>
+              <button
+                type="button"
+                disabled={page * 10 >= total}
+                onClick={() => setPage((p) => p + 1)}
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-50"
+              >
+                <ChevronRight className="w-4 h-4" />
               </button>
             </div>
           </div>
-        </CardContent>
-      </Card>
-
-      {/* Table */}
-      <Card className="overflow-hidden">
+        </div>
+      ) : (
+        /* Table */
+        <Card className="overflow-hidden">
         <div className="overflow-auto h-[calc(100vh-280px)] min-h-[400px]">
           <table className="w-full text-left border-collapse relative text-sm">
             <thead className="bg-slate-50 dark:bg-[#1A1A1A] border-b border-slate-200 dark:border-[#27272A] sticky top-0 z-10">
@@ -359,12 +712,13 @@ export default function ListPage() {
                 enquiries.map((enquiry, index) => (
                   <tr key={enquiry.enquiry_id} className="hover:bg-blue-50/30 dark:hover:bg-[#1C1C1C] transition-colors group">
                     <td className="px-4 py-3 text-blue-600 dark:text-blue-400 text-[13px] font-black tracking-wider font-mono">
-                      <a
-                        href={`/admin/crm/lead-management/view/${enquiry.enquiry_id}`}
-                        className="hover:underline hover:text-blue-700 transition-colors cursor-pointer"
+                      <button
+                        type="button"
+                        onClick={() => setPreviewEnquiry(enquiry)}
+                        className="hover:text-blue-700 transition-colors cursor-pointer"
                       >
                         {formatLeadCode(enquiry.enquiry_id, enquiry.added_date, companySettings)}
-                      </a>
+                      </button>
                     </td>
                     <td className="px-4 py-3">
                       <div className="font-semibold text-slate-900 dark:text-slate-100 text-sm">{enquiry.name}</div>
@@ -448,12 +802,13 @@ export default function ListPage() {
                         {openActionId === enquiry.enquiry_id && (
                           <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-100 z-[100] overflow-hidden animate-in fade-in zoom-in-95 duration-200">
                             <div className="py-1 text-left">
-                              <a
-                                href={`/admin/crm/lead-management/view/${enquiry.enquiry_id}`}
+                              <button
+                                type="button"
+                                onClick={() => { setOpenActionId(null); setPreviewEnquiry(enquiry); }}
                                 className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:bg-slate-800 transition-colors"
                               >
                                 <CheckCircle2 className="w-4 h-4" /> View Details
-                              </a>
+                              </button>
                               <button
                                 onClick={() => { setOpenActionId(null); setSelectedEnquiry(enquiry); setShowStatusModal(true); }}
                                 className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:bg-slate-800 transition-colors"
@@ -474,18 +829,22 @@ export default function ListPage() {
                               >
                                 <Pencil className="w-4 h-4" /> Edit Details
                               </button>
-                              <button
-                                onClick={() => { setOpenActionId(null); setSelectedEnquiry(enquiry); setShowEmailModal(true); }}
-                                className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-                              >
-                                <Mail className="w-4 h-4" /> Send Email
-                              </button>
-                              <button
-                                onClick={() => { setOpenActionId(null); setSelectedEnquiry(enquiry); setShowEmailThreadModal(true); }}
-                                className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-                              >
-                                <Mail className="w-4 h-4" /> View Email Thread
-                              </button>
+                              {enquiry.email && (
+                                <>
+                                  <button
+                                    onClick={() => { setOpenActionId(null); setSelectedEnquiry(enquiry); setShowEmailModal(true); }}
+                                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                                  >
+                                    <Mail className="w-4 h-4" /> Send Email
+                                  </button>
+                                  <button
+                                    onClick={() => { setOpenActionId(null); setSelectedEnquiry(enquiry); setShowEmailThreadModal(true); }}
+                                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                                  >
+                                    <Mail className="w-4 h-4" /> View Email Thread
+                                  </button>
+                                </>
+                              )}
                               {!enquiry.whatsapp_number ? (
                                 <button
                                   onClick={() => { setOpenActionId(null); handleAddWhatsappNumber(enquiry); }}
@@ -501,7 +860,7 @@ export default function ListPage() {
                                   <MessageSquare className="w-4 h-4" /> WhatsApp
                                 </button>
                               )}
-                              {currentUser?.calling_enabled && (
+                              {currentUser?.calling_enabled && enquiry.mobile_number && (
                                 <CallButton
                                   onClick={() => setOpenActionId(null)}
                                   number={enquiry.mobile_number}
@@ -513,7 +872,7 @@ export default function ListPage() {
                                 </CallButton>
                               )}
                               {/* WhatsApp RP button — dynamic permission check */}
-                              {hasWaRPAccess && (
+                              {hasWaRPAccess && enquiry.mobile_number && (
                                 <button
                                   onClick={() => { setOpenActionId(null); setSelectedEnquiry(enquiry); setShowWaRPModal(true); }}
                                   className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-teal-700 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-900/30 hover:text-teal-700 dark:hover:text-teal-300 transition-colors font-medium"
@@ -566,6 +925,38 @@ export default function ListPage() {
           </div>
         </div>
       </Card>
+      )}
+
+      {/* Side Detail Drawer */}
+      <LeadPreviewDrawer
+        enquiry={previewEnquiry}
+        companySettings={companySettings}
+        onClose={() => setPreviewEnquiry(null)}
+        onCall={(item) => handleVonageCall(item.mobile_number, 'LEAD', item.enquiry_id)}
+        onWhatsApp={(item) => {
+          setSelectedEnquiry(item);
+          setShowWaModal(true);
+        }}
+        onEmail={(item) => {
+          setSelectedEnquiry(item);
+          setShowEmailModal(true);
+        }}
+        onAssign={(item) => {
+          setSelectedEnquiry(item);
+          setShowAssignModal(true);
+          setPreviewEnquiry(null);
+        }}
+        onUserClick={(uid) => {
+          setPreviewEnquiry(null);
+          setViewingUserId(uid);
+        }}
+      />
+
+      <UserDetailsDrawer
+        isOpen={!!viewingUserId}
+        userId={viewingUserId}
+        onClose={() => setViewingUserId(null)}
+      />
 
       {/* Edit Modal */}
       {showEditModal && selectedEnquiry && (

@@ -69,7 +69,7 @@ export default function WhatsAppModal({ enquiry, onClose, onSaved }) {
   return (
     <div className="fixed inset-0 z-[100] flex justify-end overflow-hidden">
       <div
-        className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity animate-in fade-in duration-300"
+        className="fixed inset-0 bg-black/40 transition-opacity animate-in fade-in duration-300"
         onClick={onClose}
       />
 

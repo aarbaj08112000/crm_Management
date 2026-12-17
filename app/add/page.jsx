@@ -1,9 +1,7 @@
 'use client';
-// Force refresh: 2026-05-12T00:30:00
 
 import { useState } from 'react';
 import { UserPlus, FileSpreadsheet, Download } from 'lucide-react';
-import { Card, CardHeader, CardContent } from '@/components/Card';
 import AddEnquiryForm from '@/components/AddEnquiryForm';
 import ExcelUpload from '@/components/ExcelUpload';
 import { cn } from '@/lib/utils';
@@ -18,20 +16,20 @@ export default function AddPage() {
     try {
       const data = [
         {
-          'Name': 'Example Name',
+          Name: 'Example Name',
           'Contact Person': 'John Doe',
           'Mobile Number': '9876543210',
-          'Email': 'example@email.com',
-          'Address': '123 Main St, City',
-          'Comment': 'Looking for info',
-          'Type': 'School'
-        }
+          Email: 'example@email.com',
+          Address: '123 Main St, City',
+          Comment: 'Looking for info',
+          Type: 'School',
+        },
       ];
 
       const ws = XLSX.utils.json_to_sheet(data);
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Sample");
-      XLSX.writeFile(wb, "Enquiry_Sample.xlsx");
+      XLSX.utils.book_append_sheet(wb, ws, 'Sample');
+      XLSX.writeFile(wb, 'Enquiry_Sample.xlsx');
       showToast('Sample Excel downloaded!', 'success');
     } catch (err) {
       showToast('Download failed', 'error');
@@ -39,56 +37,84 @@ export default function AddPage() {
   };
 
   return (
-    <div className="p-8 max-w-5xl mx-auto mb-4 md:mb-0 animate-in fade-in duration-700">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-4">
-        <div className="flex gap-2 p-2 bg-slate-100 dark:bg-[#121212] rounded-[2rem] w-fit border-4 border-white dark:border-[#27272A] shadow-inner dark:shadow-none">
-          <button
-            onClick={() => setTab('manual')}
-            className={cn(
-              "flex items-center gap-3 px-10 py-4 rounded-[1.5rem] font-black tracking-tight transition-all duration-300",
-              tab === 'manual'
-                ? "bg-white dark:bg-[#1A1A1A] text-blue-600 dark:text-blue-400 shadow-xl shadow-blue-500/10 dark:shadow-none"
-                : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-            )}
-          >
-            <UserPlus className="w-6 h-6" />
-            MANUAL ENTRY
-          </button>
-          <button
-            onClick={() => setTab('excel')}
-            className={cn(
-              "flex items-center gap-3 px-10 py-4 rounded-[1.5rem] font-black tracking-tight transition-all duration-300",
-              tab === 'excel'
-                ? "bg-white dark:bg-[#1A1A1A] text-blue-600 dark:text-blue-400 shadow-xl shadow-blue-500/10 dark:shadow-none"
-                : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-            )}
-          >
-            <FileSpreadsheet className="w-6 h-6" />
-            EXCEL UPLOAD
-          </button>
-        </div>
-        <button
-          onClick={downloadSample}
-          className="flex items-center gap-3 px-8 py-4 bg-white dark:bg-[#1A1A1A] border-2 border-slate-100 dark:border-[#27272A] text-slate-700 dark:text-slate-200 font-black rounded-2xl shadow-xl shadow-slate-200/50 dark:shadow-none hover:bg-slate-50 dark:hover:bg-[#27272A] hover:border-blue-500/20 dark:hover:border-blue-500/20 hover:shadow-blue-500/10 dark:hover:shadow-none transition-all group active:scale-95"
-        >
-          <Download className="w-5 h-5 text-blue-600 dark:text-blue-400 group-hover:translate-y-1 transition-transform" />
-          SAMPLE EXCEL
-        </button>
-      </div>
-
-      <Card className="border-none shadow-2xl shadow-slate-200/80 dark:shadow-none rounded-[2.5rem] overflow-hidden">
-        <div className="p-10 bg-slate-50 dark:bg-[#121212] border-b border-slate-100 dark:border-[#27272A]">
-          <h3 className="text-2xl font-black text-slate-800 dark:text-slate-100 tracking-tight">
-            {tab === 'manual' ? 'Lead Information' : 'Bulk Import Engine'}
-          </h3>
-          <p className="text-slate-400 font-bold uppercase tracking-widest text-xs mt-1">
-            {tab === 'manual' ? 'Fill out the details carefully' : 'Standardize your data via Excel file'}
+    <div className="p-6 w-full space-y-5">
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-blue-600)] mb-0.5">
+            MANAGEMENT / ADD ENQUIRY
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Add New Enquiry</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Create a single lead record manually or bulk import enquiries from an Excel spreadsheet.
           </p>
         </div>
-        <CardContent className="p-10 bg-white dark:bg-[#1A1A1A]">
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-0.5">
+            <button
+              type="button"
+              onClick={() => setTab('manual')}
+              className={cn(
+                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer',
+                tab === 'manual'
+                  ? 'bg-blue-50 dark:bg-blue-900/30 text-[var(--color-blue-600)]'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
+              )}
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              MANUAL ENTRY
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('excel')}
+              className={cn(
+                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer',
+                tab === 'excel'
+                  ? 'bg-blue-50 dark:bg-blue-900/30 text-[var(--color-blue-600)]'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
+              )}
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              EXCEL UPLOAD
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={downloadSample}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 transition cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5 text-[var(--color-blue-600)]" />
+            SAMPLE EXCEL
+          </button>
+        </div>
+      </div>
+
+      {/* Main Card */}
+      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              {tab === 'manual' ? 'Lead Information' : 'Bulk Import Engine'}
+            </h2>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mt-0.5">
+              {tab === 'manual'
+                ? 'Fill out the details carefully'
+                : 'Standardize your data via Excel file'}
+            </p>
+          </div>
+          {tab === 'manual' && (
+            <span className="text-xs text-slate-500">
+              Fields marked <span className="text-rose-500 font-bold">*</span> are required
+            </span>
+          )}
+        </div>
+
+        <div className="p-6">
           {tab === 'manual' ? <AddEnquiryForm /> : <ExcelUpload />}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }

@@ -93,7 +93,7 @@ export default function CallPitchDrawer({ isOpen, onClose, pitch, mode = 'create
 
   return createPortal(
     <>
-      <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[100]" onClick={onClose} />
+      <div className="fixed inset-0 bg-black/40 z-[100]" onClick={onClose} />
       <div className={cn(
         "fixed top-0 right-0 h-full w-full max-w-3xl bg-white dark:bg-slate-900 shadow-2xl z-[110] transform transition-transform duration-300 ease-in-out flex flex-col",
         isOpen ? "translate-x-0" : "translate-x-full"
@@ -209,7 +209,7 @@ export default function CallPitchDrawer({ isOpen, onClose, pitch, mode = 'create
 
         {/* Footer */}
         {mode !== 'view' && (
-          <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex justify-end gap-3">
+          <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex justify-start gap-3">
             <button type="button" onClick={onClose} className="px-5 py-2 text-sm font-semibold text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg shadow-sm hover:bg-slate-50 dark:hover:bg-slate-600 transition-all">
               Cancel
             </button>

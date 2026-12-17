@@ -76,7 +76,7 @@ export default function EmailLogDetail({ log, onClose }) {
     <div className="fixed inset-0 z-[100] flex justify-end overflow-hidden">
       {/* Backdrop */}
       <div 
-        className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity animate-in fade-in duration-300"
+        className="fixed inset-0 bg-black/40 transition-opacity animate-in fade-in duration-300"
         onClick={onClose}
       />
       
@@ -174,12 +174,13 @@ export default function EmailLogDetail({ log, onClose }) {
         </div>
 
         {/* Footer */}
-        <div className="p-8 bg-slate-50 dark:bg-slate-800 border-t border-slate-100 dark:border-slate-700">
+        <div className="p-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex items-center justify-start">
           <button
+            type="button"
             onClick={onClose}
-            className="w-full py-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-black rounded-2xl shadow-sm hover:bg-slate-100 transition-all flex items-center justify-center gap-3 text-xs uppercase tracking-widest"
+            className="px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
           >
-            Close Viewer
+            Close
           </button>
         </div>
       </div>

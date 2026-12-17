@@ -72,9 +72,9 @@ export default function AddEnquiryForm() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto p-2">
+    <div className="w-full">
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-x-6 gap-y-5">
           {/* Name */}
           <div className="space-y-2">
             <label className="text-sm font-semibold text-slate-700 dark:text-slate-200 ml-1">Company / Lead Name <span className="text-rose-500">*</span></label>

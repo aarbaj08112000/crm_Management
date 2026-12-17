@@ -10,7 +10,9 @@ export default function SettingsPage() {
     company_code: 'CR',
     lead_code: 'LD',
     project_name: 'CRM',
-    company_name: ''
+    company_name: '',
+    address: '',
+    gst_number: ''
   });
 
   useEffect(() => {
@@ -19,7 +21,9 @@ export default function SettingsPage() {
         company_code: companySettings.company_code || 'CR',
         lead_code: companySettings.lead_code || 'LD',
         project_name: companySettings.project_name || 'CRM',
-        company_name: companySettings.company_name || ''
+        company_name: companySettings.company_name || '',
+        address: companySettings.address || '',
+        gst_number: companySettings.gst_number || ''
       });
     }
   }, [companySettings]);
@@ -115,7 +119,33 @@ export default function SettingsPage() {
                 className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 rounded-2xl focus:bg-white dark:bg-slate-900 focus:border-blue-500 outline-none transition-all font-bold text-slate-800 dark:text-slate-100"
                 placeholder="My Company"
               />
-              <p className="text-xs text-slate-400">Your organization's legal name.</p>
+              <p className="text-xs text-slate-400">Your organization&apos;s legal name.</p>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">GST Number</label>
+              <input
+                type="text"
+                name="gst_number"
+                value={formData.gst_number}
+                onChange={handleChange}
+                className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 rounded-2xl focus:bg-white dark:bg-slate-900 focus:border-blue-500 outline-none transition-all font-bold text-slate-800 dark:text-slate-100"
+                placeholder="e.g. 27AABCU9603R1ZM"
+              />
+              <p className="text-xs text-slate-400">Displayed on Quotations &amp; Invoices.</p>
+            </div>
+
+            <div className="space-y-2 md:col-span-2">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Company Address</label>
+              <input
+                type="text"
+                name="address"
+                value={formData.address}
+                onChange={handleChange}
+                className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 rounded-2xl focus:bg-white dark:bg-slate-900 focus:border-blue-500 outline-none transition-all font-bold text-slate-800 dark:text-slate-100"
+                placeholder="e.g. Nagpur, Maharashtra"
+              />
+              <p className="text-xs text-slate-400">Displayed in Quotation &amp; Invoice PDF headers.</p>
             </div>
           </div>
 

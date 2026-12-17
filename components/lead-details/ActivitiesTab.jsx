@@ -9,6 +9,7 @@ export default function ActivitiesTab({ lead }) {
   const [activities, setActivities] = useState([]);
   const [plannedActivities, setPlannedActivities] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [plannedFilter, setPlannedFilter] = useState('All');
   const [isAddActivityOpen, setIsAddActivityOpen] = useState(false);
   const [editActivityData, setEditActivityData] = useState(null);
 
@@ -243,8 +244,18 @@ export default function ActivitiesTab({ lead }) {
         <div className="flex justify-between items-center mb-8">
           <div className="flex items-center gap-4">
             <h2 className="text-[15px] font-bold text-slate-800 dark:text-slate-100">Planned Activities</h2>
-            <select className="text-xs font-semibold border border-slate-200 dark:border-[#27272A] text-slate-700 dark:text-slate-200 rounded px-3 py-1.5 bg-white dark:bg-[#1A1A1A] outline-none cursor-pointer">
-              <option>All</option>
+            <select
+              value={plannedFilter}
+              onChange={(e) => setPlannedFilter(e.target.value)}
+              className="text-xs font-semibold border border-slate-200 dark:border-[#27272A] text-slate-700 dark:text-slate-200 rounded px-3 py-1.5 bg-white dark:bg-[#1A1A1A] outline-none cursor-pointer"
+            >
+              <option value="All">All</option>
+              <option value="Call's">Call&apos;s</option>
+              <option value="Customer Feedback">Customer Feedback</option>
+              <option value="Email">Email</option>
+              <option value="LinkedIn">LinkedIn</option>
+              <option value="Meeting">Meeting</option>
+              <option value="None">None</option>
             </select>
           </div>
           <button
@@ -257,7 +268,7 @@ export default function ActivitiesTab({ lead }) {
         </div>
 
         <div className="flex-1 overflow-y-auto custom-scrollbar pr-2">
-          {plannedActivities.length === 0 ? (
+          {plannedActivities.filter(a => plannedFilter === 'All' || a.activity_type === plannedFilter || a.type === plannedFilter).length === 0 ? (
             <div className="flex flex-col items-center justify-center text-center p-8 h-full">
               <div className="w-24 h-24 bg-blue-50/50 dark:bg-blue-900/20 rounded-full flex items-center justify-center mb-6">
                 <Search className="w-8 h-8 text-blue-300 dark:text-blue-400" strokeWidth={2.5} />
@@ -276,7 +287,9 @@ export default function ActivitiesTab({ lead }) {
             </div>
           ) : (
             <div className="relative pl-8 space-y-8 before:absolute before:left-3 before:top-2 before:bottom-0 before:w-px before:bg-slate-200 mt-4">
-              {plannedActivities.map((pa) => {
+              {plannedActivities
+                .filter(a => plannedFilter === 'All' || a.activity_type === plannedFilter || a.type === plannedFilter)
+                .map((pa) => {
                 const dateObj = new Date(pa.scheduled_date || pa.created_at);
                 const displayDate = `${dateObj.toLocaleDateString('en-GB').replace(/\//g, '-')} ${pa.scheduled_time ? new Date('1970-01-01T' + pa.scheduled_time).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : ''}`;
 
