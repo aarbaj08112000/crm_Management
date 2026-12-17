@@ -423,6 +423,7 @@ export default function WhatsAppWebApiMessenger() {
           const existing = prevMap.get(c.id);
           const item = {
             ...c,
+            avatarUrl: c.avatarUrl || existing?.avatarUrl || null,
             jid: existing?.jid || (pNorm ? `${pNorm}@s.whatsapp.net` : ''),
             messages: existing?.messages || [],
             unreadCount: existing?.unreadCount || 0,
