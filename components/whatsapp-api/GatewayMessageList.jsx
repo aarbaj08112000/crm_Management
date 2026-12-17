@@ -209,7 +209,7 @@ export default function GatewayMessageList({
                 {/* Reaction picker pill (WhatsApp Web style, anchored near arrow) */}
                 {reactingMsgId === msgId && (
                   <div
-                    className={`absolute -top-11 ${fromMe ? 'right-0' : 'right-0'} bg-white rounded-full shadow-xl border border-slate-100 px-2.5 py-1.5 flex items-center gap-2 z-30`}
+                    className={`absolute -top-11 ${fromMe ? 'right-0' : 'left-0'} bg-white rounded-full shadow-xl border border-slate-100 px-2.5 py-1.5 flex items-center gap-2 z-30`}
                     onClick={(e) => e.stopPropagation()}
                   >
                     {QUICK_REACTIONS.map((emoji) => (
