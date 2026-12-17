@@ -544,6 +544,27 @@ export default function WhatsAppWebApiMessenger() {
     return () => clearInterval(timer);
   }, [activeChatId, status]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Mark active chat as read on WhatsApp only when this tab/window is actively visible & focused
+  useEffect(() => {
+    if (!activeContact?.jid || status !== 'connected') return;
+
+    const markReadIfVisible = () => {
+      if (document.visibilityState === 'visible' && document.hasFocus()) {
+        fetch(`/api/whatsapp-gateway/chats/${encodeURIComponent(activeContact.jid)}/read`, {
+          method: 'POST',
+        }).catch(() => {});
+      }
+    };
+
+    markReadIfVisible();
+    window.addEventListener('focus', markReadIfVisible);
+    document.addEventListener('visibilitychange', markReadIfVisible);
+    return () => {
+      window.removeEventListener('focus', markReadIfVisible);
+      document.removeEventListener('visibilitychange', markReadIfVisible);
+    };
+  }, [activeContact?.jid, activeContact?.messages?.length, status]);
+
   // ─── Load Older Messages ───────────────────────────────────────────────
   const handleLoadMore = async () => {
     if (!activeContact || loadingMore || !hasMore) return;
