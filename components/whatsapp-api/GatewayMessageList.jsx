@@ -205,7 +205,7 @@ export default function GatewayMessageList({
                   color: '#111b21',
                   borderRadius: fromMe ? '8px 0 8px 8px' : '0 8px 8px 8px',
                   boxShadow: '0 1px 0.5px rgba(11,20,26,0.13)',
-                  minWidth: 80,
+                  minWidth: 150,
                 }}
               >
                 {/* WhatsApp Top-Corner Bubble Tail */}
