@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useState, useLayoutEffect } from 'react';
-import { File, FileText, FileSpreadsheet, Image as ImageIcon, Mic, FileVideo, FileArchive, Reply, Copy, Smile, Trash2, ChevronDown } from 'lucide-react';
+import { File, FileText, FileSpreadsheet, Image as ImageIcon, Mic, FileVideo, FileArchive, Reply, Copy, Smile, Trash2, ChevronDown, Check, CheckCheck } from 'lucide-react';
 
 function getFileIcon(filename, type, mimetype) {
   const ext = filename ? filename.split('.').pop().toLowerCase() : '';
@@ -375,10 +375,10 @@ export default function GatewayMessageList({
                   <span>{formatTime(msg.timestamp)}</span>
                   {fromMe && !msg.isDeleted && (() => {
                     const ack = msg.ack ?? (msg.status === 'read' || msg.status === 'played' ? 3 : msg.status === 'delivered' ? 2 : 1);
-                    return (
-                      <span className={ack >= 3 ? 'text-[#53bdeb] font-bold' : 'text-[#667781]'}>
-                        {ack >= 2 ? '✓✓' : '✓'}
-                      </span>
+                    return ack >= 2 ? (
+                      <CheckCheck className={`w-3.5 h-3.5 ${ack >= 3 ? 'text-[#53bdeb]' : 'text-[#667781]'}`} />
+                    ) : (
+                      <Check className="w-3.5 h-3.5 text-[#667781]" />
                     );
                   })()}
                 </span>
