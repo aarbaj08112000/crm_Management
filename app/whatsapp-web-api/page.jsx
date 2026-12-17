@@ -1148,6 +1148,13 @@ export default function WhatsAppWebApiMessenger() {
           <>
             <GatewayMessageList
               isGroup={Boolean(activeContact?.isGroup)}
+              senderAvatars={conversations.reduce((acc, c) => {
+                if (c.avatarUrl) {
+                  if (c.phone) acc[String(c.phone).replace(/\D/g, '').slice(-10)] = c.avatarUrl;
+                  if (c.name) acc[c.name] = c.avatarUrl;
+                }
+                return acc;
+              }, {})}
               isGroup={Boolean(activeContact?.isGroup)}
               messages={activeContact.messages || []}
               activeChatId={activeContact.id}

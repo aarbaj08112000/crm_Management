@@ -95,6 +95,7 @@ function getInitials(name = '') {
 
 export default function GatewayMessageList({
   isGroup = false,
+  senderAvatars = {},
   messages = [],
   activeChatId,
   contactName,
@@ -180,15 +181,23 @@ export default function GatewayMessageList({
               onMouseEnter={() => setHoveredMsgId(msgId)}
               onMouseLeave={() => setHoveredMsgId(null)}
             >
-              {isGroup && !fromMe && (
-                <div
-                  className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 mb-0.5 shadow-sm"
-                  style={{ backgroundColor: getSenderColor(msg.senderName || 'User') }}
-                  title={msg.senderName || 'Member'}
-                >
-                  {getInitials(msg.senderName || 'U')}
-                </div>
-              )}
+              {isGroup && !fromMe && (() => {
+                const phoneKey = String(msg.senderPhone || '').replace(/\D/g, '').slice(-10);
+                const avatarSrc = (phoneKey && senderAvatars[phoneKey]) || (msg.senderName && senderAvatars[msg.senderName]) || null;
+                return (
+                  <div
+                    className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 mb-0.5 shadow-sm overflow-hidden"
+                    style={{ backgroundColor: avatarSrc ? 'transparent' : getSenderColor(msg.senderName || 'User') }}
+                    title={msg.senderName || 'Member'}
+                  >
+                    {avatarSrc ? (
+                      <img src={avatarSrc} alt={msg.senderName || 'Member'} className="w-full h-full object-cover" />
+                    ) : (
+                      getInitials(msg.senderName || 'U')
+                    )}
+                  </div>
+                );
+              })()}
               <div
                 className="relative max-w-[78%] md:max-w-[65%] px-2.5 py-1.5 text-[14.2px] leading-snug"
                 style={{
