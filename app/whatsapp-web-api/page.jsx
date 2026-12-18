@@ -32,7 +32,7 @@ export default function WhatsAppWebApiMessenger() {
     isAdmin ||
     !permissions ||
     permissions.length === 0 ||
-    permissions.some((p) => (p.path === '/whatsapp-web-api' || p.href === '/whatsapp-web-api') && p.can_view);
+    permissions.some((p) => (p.menu_path === '/whatsapp-web-api' || p.path === '/whatsapp-web-api' || p.href === '/whatsapp-web-api') && p.can_view);
 
   // ─── Gateway Connection State ──────────────────────────────────────────
   const [status, setStatus] = useState('Initializing');

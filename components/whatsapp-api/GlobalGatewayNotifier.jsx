@@ -20,7 +20,7 @@ export default function GlobalGatewayNotifier() {
     Boolean(user) &&
     (isAdmin ||
       (Array.isArray(permissions) &&
-        permissions.some((p) => (p.path === '/whatsapp-web-api' || p.href === '/whatsapp-web-api') && p.can_view)));
+        permissions.some((p) => (p.menu_path === '/whatsapp-web-api' || p.path === '/whatsapp-web-api' || p.href === '/whatsapp-web-api') && p.can_view)));
 
   useEffect(() => {
     if (!hasGatewayAccess || pathname === '/whatsapp-web-api') {
