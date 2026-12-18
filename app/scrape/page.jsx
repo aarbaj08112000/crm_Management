@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
-import { Bot, Play, Loader2, Download, Table, FileSpreadsheet, Copy, Check } from 'lucide-react';
+import { Bot, Play, Loader2, Download, Table, FileSpreadsheet, Copy, Check, Phone, Globe, MapPin, Star, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 
 export default function ScrapePage() {
     const [loading, setLoading] = useState(false);
@@ -18,6 +18,8 @@ export default function ScrapePage() {
     const [contactTag, setContactTag] = useState('');
     const [engine, setEngine] = useState('apify');
     const [apifyToken, setApifyToken] = useState('');
+    const [viewMode, setViewMode] = useState('preview');
+    const [showToken, setShowToken] = useState(false);
 
     React.useEffect(() => {
         fetch('/api/users')
@@ -96,8 +98,8 @@ export default function ScrapePage() {
     };
 
     return (
-        <div className="min-h-screen bg-gray-50 dark:bg-slate-900/50 p-8">
-            <div className="max-w-6xl mx-auto space-y-6">
+        <div className="min-h-screen bg-gray-50 dark:bg-slate-900/50 p-6">
+            <div className="w-full space-y-5">
                 
                 {/* Header Section */}
                 <div className="flex flex-wrap items-center justify-between gap-4 px-1">
@@ -152,13 +154,22 @@ export default function ScrapePage() {
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                                         Apify API Token (Optional if set in .env)
                                     </label>
-                                    <input
-                                        type="password"
-                                        value={apifyToken}
-                                        onChange={(e) => setApifyToken(e.target.value)}
-                                        placeholder="apify_api_..."
-                                        className="w-full p-3 mb-4 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm outline-none"
-                                    />
+                                    <div className="relative">
+                                        <input
+                                            type={showToken ? 'text' : 'password'}
+                                            value={apifyToken}
+                                            onChange={(e) => setApifyToken(e.target.value)}
+                                            placeholder="apify_api_..."
+                                            className="w-full p-3 pr-10 mb-4 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-gray-100 rounded-xl focus:ring-2 focus:ring-violet-500 focus:border-violet-500 text-sm outline-none"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowToken(!showToken)}
+                                            className="absolute right-3 top-3 text-slate-400 hover:text-slate-600 cursor-pointer"
+                                        >
+                                            {showToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                        </button>
+                                    </div>
                                 </div>
                             )}
                             
@@ -177,7 +188,7 @@ export default function ScrapePage() {
                             <button
                                 onClick={handleScrape}
                                 disabled={loading}
-                                className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-4 rounded-xl transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
+                                className="w-full flex items-center justify-center gap-2 bg-violet-600 hover:bg-violet-700 text-white font-semibold py-2.5 px-4 rounded-xl transition-colors disabled:opacity-70 disabled:cursor-not-allowed shadow-sm cursor-pointer"
                             >
                                 {loading ? (
                                     <>
@@ -201,49 +212,69 @@ export default function ScrapePage() {
                     </div>
 
                     {/* Results Section */}
-                    <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-slate-800 min-h-[500px]">
-                        <div className="flex items-center justify-between mb-6">
-                            <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-100 flex items-center gap-2">
-                                <Table className="w-5 h-5 text-gray-500 dark:text-gray-400" />
-                                Results Output
-                            </h2>
-                            <div className="flex items-center gap-3">
+                    <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-200/80 dark:border-slate-800 flex flex-col">
+                        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                            <div className="flex items-center gap-2.5">
+                                <Table className="w-5 h-5 text-violet-600" />
+                                <h2 className="text-base font-bold text-slate-800 dark:text-gray-100">
+                                    Results Output
+                                </h2>
                                 {results && (
-                                    <>
-                                        <span className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-sm font-medium">
-                                            {results.length} items found
-                                        </span>
-                                        <div className="flex items-center gap-2">
-                                            <input
-                                                type="text"
-                                                value={contactTag}
-                                                onChange={(e) => setContactTag(e.target.value)}
-                                                placeholder="Tag (e.g. Inventory)"
-                                                className="border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-gray-200 rounded-lg px-3 py-2 w-40 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                                            />
-                                            <select 
-                                                value={selectedUser} 
-                                                onChange={(e) => setSelectedUser(e.target.value)}
-                                                className="border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                                            >
-                                                <option value="">-- Assign to --</option>
-                                                {users.map(u => (
-                                                    <option key={u.user_id} value={u.user_id}>{u.user_name || u.name}</option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                        <button 
-                                            onClick={handleGenerateContacts}
-                                            disabled={generating || !selectedUser}
-                                            className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-70"
-                                        >
-                                            {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Bot className="w-4 h-4" />}
-                                            Generate Contacts
-                                        </button>
-                                    </>
+                                    <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider">
+                                        {results.length} ITEMS FOUND
+                                    </span>
                                 )}
                             </div>
+
+                            {results && (
+                                <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5 text-[11px] font-semibold">
+                                    <button
+                                        type="button"
+                                        onClick={() => setViewMode('preview')}
+                                        className={`px-3 py-1 rounded-md transition cursor-pointer ${viewMode === 'preview' ? 'bg-white dark:bg-slate-900 text-violet-700 shadow-xs' : 'text-slate-500 hover:text-slate-700'}`}
+                                    >
+                                        PREVIEW
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setViewMode('json')}
+                                        className={`px-3 py-1 rounded-md transition cursor-pointer ${viewMode === 'json' ? 'bg-white dark:bg-slate-900 text-violet-700 shadow-xs' : 'text-slate-500 hover:text-slate-700'}`}
+                                    >
+                                        &lt;&gt; RAW JSON
+                                    </button>
+                                </div>
+                            )}
                         </div>
+
+                        {results && (
+                            <div className="flex flex-wrap items-center gap-2.5 mb-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+                                <input
+                                    type="text"
+                                    value={contactTag}
+                                    onChange={(e) => setContactTag(e.target.value)}
+                                    placeholder="Tag (e.g. Pune Manufacturing)"
+                                    className="flex-1 min-w-[160px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-gray-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 outline-none"
+                                />
+                                <select
+                                    value={selectedUser}
+                                    onChange={(e) => setSelectedUser(e.target.value)}
+                                    className="min-w-[150px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-gray-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 outline-none"
+                                >
+                                    <option value="">-- Assign to --</option>
+                                    {users.map(u => (
+                                        <option key={u.user_id} value={u.user_id}>{u.user_name || u.name}</option>
+                                    ))}
+                                </select>
+                                <button
+                                    onClick={handleGenerateContacts}
+                                    disabled={generating || !selectedUser}
+                                    className="flex items-center gap-1.5 bg-violet-600 hover:bg-violet-700 text-white px-4 py-2 rounded-xl text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer shadow-sm"
+                                >
+                                    {generating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Bot className="w-3.5 h-3.5" />}
+                                    Generate Contacts
+                                </button>
+                            </div>
+                        )}
 
                         {generateMessage && (
                             <div className={`p-4 mb-4 rounded-xl text-sm border ${generateMessage.includes('Error') ? 'bg-red-50 text-red-700 border-red-100' : 'bg-green-50 text-green-700 border-green-100'}`}>
@@ -266,18 +297,86 @@ export default function ScrapePage() {
                         )}
 
                         {results && results.length > 0 && (
-                            <div className="relative overflow-x-auto rounded-xl border border-gray-200 dark:border-slate-700">
-                                <button
-                                    onClick={handleCopy}
-                                    className="absolute top-4 right-4 p-2 bg-white dark:bg-slate-900 rounded-lg shadow-sm border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800 text-gray-600 dark:text-gray-400 transition-colors z-10"
-                                    title="Copy output"
-                                >
-                                    {copied ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
-                                </button>
-                                <pre className="p-4 pt-12 text-sm text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-slate-800 font-mono">
-                                    {JSON.stringify(results, null, 2)}
-                                </pre>
-                            </div>
+                            viewMode === 'preview' ? (
+                                <>
+                                    <div className="max-h-[478px] overflow-y-auto space-y-3 pr-1 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded-full">
+                                        {results.map((item, idx) => {
+                                            const title = item.title || item.name || item.companyName || `Record #${idx + 1}`;
+                                            const category = item.categoryName || item.category || (Array.isArray(item.categories) ? item.categories[0] : '');
+                                            const rating = item.totalScore || item.rating;
+                                            const reviews = item.reviewsCount || item.reviews;
+                                            const phone = item.phone || item.phoneUnformatted || item.mobile || '';
+                                            const website = item.website || item.url || '';
+                                            const address = item.address || item.street || [item.city, item.state].filter(Boolean).join(', ');
+                                            return (
+                                                <div key={idx} className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition shadow-xs">
+                                                    <div className="flex items-start justify-between gap-2">
+                                                        <div className="flex items-center gap-2 min-w-0">
+                                                            <CheckCircle2 className="w-4 h-4 text-violet-600 shrink-0" />
+                                                            <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">{title}</h3>
+                                                        </div>
+                                                        <span className="text-[11px] font-semibold text-slate-400 shrink-0">
+                                                            #{String(idx + 1).padStart(2, '0')}
+                                                        </span>
+                                                    </div>
+                                                    {(category || rating) && (
+                                                        <div className="flex flex-wrap items-center gap-2 mt-2 pl-6">
+                                                            {category && (
+                                                                <span className="px-2 py-0.5 rounded-md bg-violet-50 text-violet-700 text-[10px] font-bold uppercase tracking-wider">
+                                                                    {category}
+                                                                </span>
+                                                            )}
+                                                            {rating && (
+                                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[11px] font-semibold">
+                                                                    <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                                                                    {rating}{reviews ? ` (${reviews} reviews)` : ''}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-2.5 pl-6 text-xs text-slate-600 dark:text-slate-300">
+                                                        {phone && (
+                                                            <span className="flex items-center gap-1.5 truncate">
+                                                                <Phone className="w-3.5 h-3.5 text-violet-500 shrink-0" />
+                                                                {phone}
+                                                            </span>
+                                                        )}
+                                                        {website && (
+                                                            <a href={website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-violet-600 hover:underline truncate">
+                                                                <Globe className="w-3.5 h-3.5 shrink-0" />
+                                                                {website}
+                                                            </a>
+                                                        )}
+                                                    </div>
+                                                    {address && (
+                                                        <p className="flex items-start gap-1.5 mt-1.5 pl-6 text-xs text-slate-500 dark:text-slate-400">
+                                                            <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                                                            <span>{address}</span>
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                    <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+                                        <span>Showing all {results.length} scraped records</span>
+                                        <span className="font-medium text-violet-600">{results.length} ready for import</span>
+                                    </div>
+                                </>
+                            ) : (
+                                <div className="relative overflow-auto max-h-[478px] rounded-xl border border-gray-200 dark:border-slate-700">
+                                    <button
+                                        onClick={handleCopy}
+                                        className="absolute top-4 right-4 p-2 bg-white dark:bg-slate-900 rounded-lg shadow-sm border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800 text-gray-600 dark:text-gray-400 transition-colors z-10"
+                                        title="Copy output"
+                                    >
+                                        {copied ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
+                                    </button>
+                                    <pre className="p-4 pt-12 text-sm text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-slate-800 font-mono">
+                                        {JSON.stringify(results, null, 2)}
+                                    </pre>
+                                </div>
+                            )
                         )}
 
                         {results && results.length === 0 && (
