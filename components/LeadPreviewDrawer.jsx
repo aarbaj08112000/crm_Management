@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { X, PhoneCall, MessageSquare, Mail, ArrowRight } from 'lucide-react';
 import { cn, formatLeadCode, formatDate } from '@/lib/utils';
@@ -64,7 +65,7 @@ export default function LeadPreviewDrawer({
   const pct = (stepIdx + 1) * 25;
   const st = enquiry.status || 'Pending';
 
-  return (
+  const drawerContent = (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose}>
       <div
         onClick={(e) => e.stopPropagation()}
@@ -282,5 +283,8 @@ export default function LeadPreviewDrawer({
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return null;
+  return createPortal(drawerContent, document.body);
 }
 

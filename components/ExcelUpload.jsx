@@ -39,6 +39,7 @@ export default function ExcelUpload() {
             address: row.Address || row.address || '',
             comment: row.Comment || row.comment || '',
             type: row.Type || row.type || 'Other',
+            lead_source: row.Source || row.source || row['Lead Source'] || row.lead_source || 'Direct',
             msg_sent: 'No',
             status: 'Pending'
           })).filter(row => row.name && row.mobile_number.length === 10);

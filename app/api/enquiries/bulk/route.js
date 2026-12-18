@@ -28,7 +28,7 @@ export async function POST(req) {
       await connection.beginTransaction();
 
       const sql = `
-        INSERT INTO enquiries (name, contact_person, mobile_number, email, address, comment, type, msg_sent, status, added_by, assigned_to)
+        INSERT INTO enquiries (name, contact_person, mobile_number, email, address, comment, type, lead_source, msg_sent, status, added_by, assigned_to)
         VALUES ?
       `;
       
@@ -40,6 +40,7 @@ export async function POST(req) {
         item.address || '',
         item.comment || '',
         item.type || 'Other',
+        item.lead_source || 'Direct',
         (item.msg_sent === true || item.msg_sent === 'Yes') ? 'Yes' : 'No',
         item.status || 'Pending',
         userId,

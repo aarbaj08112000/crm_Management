@@ -32,7 +32,7 @@ import {
 } from 'lucide-react';
 import { formatLeadCode } from '@/lib/utils';
 import { useApp } from '@/context/AppContext';
-import LeadDetailsDrawer from '@/components/LeadDetailsDrawer';
+import LeadPreviewDrawer from '@/components/LeadPreviewDrawer';
 
 const FILTERS = [
   { id: 'all', label: 'All', color: 'bg-slate-400' },
@@ -717,10 +717,12 @@ export default function CalendarPage() {
       )}
 
       {/* Side Popup for Lead */}
-      <LeadDetailsDrawer 
-        enquiry={drawerEnquiry}
-        onClose={() => setDrawerEnquiry(null)}
-      />
+      {drawerEnquiry && (
+        <LeadPreviewDrawer
+          enquiry={drawerEnquiry}
+          onClose={() => setDrawerEnquiry(null)}
+        />
+      )}
     </div>
   );
 }

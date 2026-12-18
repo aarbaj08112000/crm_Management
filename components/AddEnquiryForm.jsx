@@ -20,6 +20,7 @@ const schema = z.object({
   address: z.string().optional(),
   comment: z.string().optional(),
   type: z.string().default('Other'),
+  lead_source: z.string().default('Direct'),
   msg_sent: z.string().default('No'),
   status: z.string().default('Pending'),
 });
@@ -157,6 +158,24 @@ export default function AddEnquiryForm() {
                 className="w-full pl-11 pr-4 py-3 bg-slate-50 dark:bg-[#121212] border-2 border-slate-50 dark:border-[#27272A] rounded-2xl focus:bg-white dark:focus:bg-[#1A1A1A] focus:border-blue-600 dark:focus:border-blue-500 outline-none transition-all text-sm font-medium text-slate-800 dark:text-slate-100 shadow-sm"
                 placeholder="e.g. School, Office"
               />
+            </div>
+          </div>
+
+          {/* Lead Source */}
+          <div className="space-y-2">
+            <label className="text-sm font-semibold text-slate-700 dark:text-slate-200 ml-1">Lead Source</label>
+            <div className="relative group">
+              <select
+                {...register('lead_source')}
+                className="w-full px-4 py-3 bg-slate-50 dark:bg-[#121212] border-2 border-slate-50 dark:border-[#27272A] rounded-2xl focus:bg-white dark:focus:bg-[#1A1A1A] focus:border-blue-600 dark:focus:border-blue-500 outline-none text-sm font-medium text-slate-800 dark:text-slate-100 shadow-sm cursor-pointer"
+              >
+                <option value="Direct">Direct</option>
+                <option value="Website">Website</option>
+                <option value="Referral">Referral</option>
+                <option value="WhatsApp">WhatsApp</option>
+                <option value="Social Media">Social Media</option>
+                <option value="Cold Call">Cold Call</option>
+              </select>
             </div>
           </div>
 

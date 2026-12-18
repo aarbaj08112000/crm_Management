@@ -22,6 +22,7 @@ const schema = z.object({
   address: z.string().optional(),
   comment: z.string().optional(),
   type: z.string().default('Other'),
+  lead_source: z.string().default('Direct'),
 });
 
 export default function EditModal({ enquiry, onClose, onSaved }) {
@@ -33,6 +34,7 @@ export default function EditModal({ enquiry, onClose, onSaved }) {
     defaultValues: {
       name: enquiry.name,
       contact_person: enquiry.contact_person || '',
+      lead_source: enquiry.lead_source || 'Direct',
       mobile_number: enquiry.mobile_number,
       email: enquiry.email || '',
       address: enquiry.address || '',
@@ -166,6 +168,21 @@ export default function EditModal({ enquiry, onClose, onSaved }) {
                     {...register('type')}
                     className="w-full px-3 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md focus:outline-none focus:border-blue-500 transition-all font-medium text-slate-800 dark:text-slate-100 text-sm"
                   />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Lead Source</label>
+                  <select
+                    {...register('lead_source')}
+                    className="w-full px-3 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md focus:outline-none focus:border-blue-500 transition-all font-medium text-slate-800 dark:text-slate-100 text-sm"
+                  >
+                    <option value="Direct">Direct</option>
+                    <option value="Website">Website</option>
+                    <option value="Referral">Referral</option>
+                    <option value="WhatsApp">WhatsApp</option>
+                    <option value="Social Media">Social Media</option>
+                    <option value="Cold Call">Cold Call</option>
+                  </select>
                 </div>
               </div>
 

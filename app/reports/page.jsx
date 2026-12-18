@@ -12,6 +12,17 @@ import {
   Target,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from 'recharts';
 
 function formatDuration(seconds) {
   const s = Number(seconds || 0);
@@ -41,6 +52,7 @@ export default function ReportsPage() {
     emails: true,
     calls: true,
   });
+  const [trendMode, setTrendMode] = useState('curve');
 
   const toggleSeries = (key) => {
     setVisibleSeries((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -392,138 +404,185 @@ export default function ReportsPage() {
         </div>
       </div>
 
-      {/* Daily Lead Trend (SVG Area Chart) */}
+      {/* Daily Lead Trend (Curve / Bars Chart) */}
       <div className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-[var(--color-blue-600)] flex items-center justify-center">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-[var(--color-blue-600)] flex items-center justify-center shrink-0">
               <TrendingUp className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white">Daily Lead Trend</h2>
-              <p className="text-xs text-slate-400">New enquiries captured across the selected period</p>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">Daily Lead Trend</h2>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  LIVE
+                </span>
+              </div>
+              <p className="text-xs text-slate-400">New enquiries &amp; outreach captured across the selected period</p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3 text-xs">
+
+          <div className="flex flex-wrap items-center gap-2 text-xs">
             <button
               type="button"
               onClick={() => toggleSeries('leads')}
               className={cn(
-                'inline-flex items-center gap-1.5 px-2 py-1 rounded-md transition cursor-pointer',
+                'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border transition cursor-pointer',
                 visibleSeries.leads
-                  ? 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-                  : 'text-slate-400 line-through opacity-60 hover:opacity-80'
+                  ? 'bg-blue-50/70 border-blue-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200'
+                  : 'border-slate-200 text-slate-400 line-through opacity-60'
               )}
             >
-              <span className="w-2.5 h-2.5 rounded-full bg-[var(--color-blue-600)]" />
-              New Leads ({totalLeads})
+              <span className="w-2 h-2 rounded-full bg-blue-600" />
+              New Leads <span className="font-semibold text-blue-600">({totalLeads})</span>
             </button>
             <button
               type="button"
               onClick={() => toggleSeries('emails')}
               className={cn(
-                'inline-flex items-center gap-1.5 px-2 py-1 rounded-md transition cursor-pointer',
+                'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border transition cursor-pointer',
                 visibleSeries.emails
-                  ? 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-                  : 'text-slate-400 line-through opacity-60 hover:opacity-80'
+                  ? 'bg-emerald-50/70 border-emerald-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200'
+                  : 'border-slate-200 text-slate-400 line-through opacity-60'
               )}
             >
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-              Emails ({kpis.totalEmails ?? 0})
+              <span className="w-2 h-2 rounded-full bg-emerald-600" />
+              Emails <span className="font-semibold text-emerald-600">({kpis.totalEmails ?? 0})</span>
             </button>
             <button
               type="button"
               onClick={() => toggleSeries('calls')}
               className={cn(
-                'inline-flex items-center gap-1.5 px-2 py-1 rounded-md transition cursor-pointer',
+                'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border transition cursor-pointer',
                 visibleSeries.calls
-                  ? 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-                  : 'text-slate-400 line-through opacity-60 hover:opacity-80'
+                  ? 'bg-violet-50/70 border-violet-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200'
+                  : 'border-slate-200 text-slate-400 line-through opacity-60'
               )}
             >
-              <span className="w-2.5 h-2.5 rounded-full bg-sky-500" />
-              Calls ({kpis.totalCalls ?? 0})
+              <span className="w-2 h-2 rounded-full bg-violet-600" />
+              Calls <span className="font-semibold text-violet-600">({kpis.totalCalls ?? 0})</span>
             </button>
+
+            <div className="inline-flex items-center rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5 ml-1">
+              <button
+                type="button"
+                onClick={() => setTrendMode('curve')}
+                className={cn(
+                  'px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition cursor-pointer',
+                  trendMode === 'curve'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700 dark:text-slate-300'
+                )}
+              >
+                Curve
+              </button>
+              <button
+                type="button"
+                onClick={() => setTrendMode('bars')}
+                className={cn(
+                  'px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition cursor-pointer',
+                  trendMode === 'bars'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700 dark:text-slate-300'
+                )}
+              >
+                Bars
+              </button>
+            </div>
           </div>
         </div>
+
+        {/* 3 Summary Strips */}
+        {trendPoints.length > 0 && (() => {
+          const peakPt = trendPoints.reduce((best, p) => (Number(p.leads || 0) > Number(best.leads || 0) ? p : best), trendPoints[0]);
+          const peakDateStr = peakPt?.day ? new Date(peakPt.day).toLocaleDateString('en-US', { month: 'short', day: '2-digit' }) : '-';
+          const outreachRatio = totalLeads > 0 ? (((kpis.totalEmails ?? 0) / totalLeads) * 100).toFixed(1) : '0.0';
+          const firstDay = trendPoints[0]?.day?.slice(5) || '';
+          const lastDay = trendPoints[trendPoints.length - 1]?.day?.slice(5) || '';
+          return (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+              <div className="flex items-center justify-between px-3.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Peak Intake</span>
+                <span className="text-xs font-semibold text-blue-600">{peakDateStr} · {peakPt?.leads || 0} leads</span>
+              </div>
+              <div className="flex items-center justify-between px-3.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Outreach Ratio</span>
+                <span className="text-xs font-semibold text-emerald-600">{outreachRatio}% emailed</span>
+              </div>
+              <div className="flex items-center justify-between px-3.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Period Window</span>
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">{firstDay} to {lastDay}</span>
+              </div>
+            </div>
+          );
+        })()}
 
         {trendPoints.length === 0 ? (
           <p className="text-xs text-slate-400 py-8 text-center">No daily trend data for this period.</p>
         ) : (
-          <div className="w-full">
-            <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-44 overflow-visible">
-              <defs>
-                <linearGradient id="leadTrendGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--color-blue-600)" stopOpacity="0.25" />
-                  <stop offset="100%" stopColor="var(--color-blue-600)" stopOpacity="0.0" />
-                </linearGradient>
-              </defs>
-              {[0.25, 0.5, 0.75].map((ratio) => (
-                <line
-                  key={ratio}
-                  x1={padX}
-                  x2={svgW - padX}
-                  y1={padY + plotH * ratio}
-                  y2={padY + plotH * ratio}
-                  stroke="currentColor"
-                  className="text-slate-100 dark:text-slate-800"
-                  strokeDasharray="4 4"
-                />
-              ))}
-              {visibleSeries.leads && areaPath && <path d={areaPath} fill="url(#leadTrendGrad)" />}
-              {visibleSeries.leads && leadsPath && (
-                <path
-                  d={leadsPath}
-                  fill="none"
-                  stroke="var(--color-blue-600)"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              )}
-              {visibleSeries.emails && emailsPath && (
-                <path
-                  d={emailsPath}
-                  fill="none"
-                  stroke="#10b981"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              )}
-              {visibleSeries.calls && callsPath && (
-                <path
-                  d={callsPath}
-                  fill="none"
-                  stroke="#0ea5e9"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              )}
-              {trendPoints.map((p) => (
-                <g key={p.day}>
+          <div className="h-56 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              {trendMode === 'curve' ? (
+                <AreaChart
+                  data={trendPoints.map((p) => ({
+                    ...p,
+                    label: p.day ? new Date(p.day).toLocaleDateString('en-US', { month: 'short', day: '2-digit' }) : p.day,
+                    leads: Number(p.leads || 0),
+                    emails: Number(p.emails || 0),
+                    calls: Number(p.calls || 0),
+                  }))}
+                  margin={{ top: 10, right: 12, left: -16, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient id="rptLeadsFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#2563eb" stopOpacity={0.22} />
+                      <stop offset="100%" stopColor="#2563eb" stopOpacity={0} />
+                    </linearGradient>
+                    <linearGradient id="rptEmailsFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#15803d" stopOpacity={0.18} />
+                      <stop offset="100%" stopColor="#15803d" stopOpacity={0} />
+                    </linearGradient>
+                    <linearGradient id="rptCallsFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#7c3aed" stopOpacity={0.16} />
+                      <stop offset="100%" stopColor="#7c3aed" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} allowDecimals={false} />
+                  <Tooltip contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', fontSize: '12px' }} />
                   {visibleSeries.leads && (
-                    <circle cx={p.x} cy={p.yLeads} r="3" fill="#fff" stroke="var(--color-blue-600)" strokeWidth="2">
-                      <title>{`${p.day} — Leads: ${p.leads}, Emails: ${p.emails}, Calls: ${p.calls}`}</title>
-                    </circle>
+                    <Area type="monotone" dataKey="leads" name="New Leads" stroke="#2563eb" strokeWidth={2.5} fill="url(#rptLeadsFill)" dot={{ r: 3.5, fill: '#fff', stroke: '#2563eb', strokeWidth: 2 }} activeDot={{ r: 5 }} isAnimationActive={true} animationDuration={800} />
                   )}
                   {visibleSeries.emails && (
-                    <circle cx={p.x} cy={p.yEmails} r="2.5" fill="#fff" stroke="#10b981" strokeWidth="1.8" />
+                    <Area type="monotone" dataKey="emails" name="Emails" stroke="#15803d" strokeWidth={2} fill="url(#rptEmailsFill)" dot={{ r: 3, fill: '#fff', stroke: '#15803d', strokeWidth: 2 }} activeDot={{ r: 5 }} isAnimationActive={true} animationDuration={800} />
                   )}
                   {visibleSeries.calls && (
-                    <circle cx={p.x} cy={p.yCalls} r="2.5" fill="#fff" stroke="#0ea5e9" strokeWidth="1.8" />
+                    <Area type="monotone" dataKey="calls" name="Calls" stroke="#7c3aed" strokeWidth={2} fill="url(#rptCallsFill)" dot={{ r: 3, fill: '#fff', stroke: '#7c3aed', strokeWidth: 2 }} activeDot={{ r: 5 }} isAnimationActive={true} animationDuration={800} />
                   )}
-                </g>
-              ))}
-            </svg>
-            <div className="flex justify-between text-[10px] text-slate-400 px-3 mt-1">
-              {trendPoints
-                .filter((_, i) => i === 0 || i === trendPoints.length - 1 || i % Math.max(1, Math.floor(trendPoints.length / 6)) === 0)
-                .map((p) => (
-                  <span key={p.day}>{p.day.slice(5)}</span>
-                ))}
-            </div>
+                </AreaChart>
+              ) : (
+                <BarChart
+                  data={trendPoints.map((p) => ({
+                    ...p,
+                    label: p.day ? new Date(p.day).toLocaleDateString('en-US', { month: 'short', day: '2-digit' }) : p.day,
+                    leads: Number(p.leads || 0),
+                    emails: Number(p.emails || 0),
+                    calls: Number(p.calls || 0),
+                  }))}
+                  margin={{ top: 10, right: 12, left: -16, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                  <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} allowDecimals={false} />
+                  <Tooltip contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', fontSize: '12px' }} />
+                  {visibleSeries.leads && <Bar dataKey="leads" name="New Leads" fill="#2563eb" radius={[4, 4, 0, 0]} barSize={14} isAnimationActive={true} />}
+                  {visibleSeries.emails && <Bar dataKey="emails" name="Emails" fill="#15803d" radius={[4, 4, 0, 0]} barSize={14} isAnimationActive={true} />}
+                  {visibleSeries.calls && <Bar dataKey="calls" name="Calls" fill="#7c3aed" radius={[4, 4, 0, 0]} barSize={14} isAnimationActive={true} />}
+                </BarChart>
+              )}
+            </ResponsiveContainer>
           </div>
         )}
       </div>

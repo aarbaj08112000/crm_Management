@@ -138,7 +138,7 @@ export async function GET(req) {
 export async function POST(req) {
   try {
     const data = await req.json();
-    const { name, contact_person, mobile, email, address, comment, type, msg_sent, status } = data;
+    const { name, contact_person, mobile, email, address, comment, type, lead_source, msg_sent, status } = data;
 
     // Get user info from token
     const token = req.cookies.get('token')?.value;
@@ -153,8 +153,8 @@ export async function POST(req) {
     }
 
     const sql = `
-      INSERT INTO enquiries (name, contact_person, mobile_number, email, address, comment, type, msg_sent, status, added_by, assigned_to)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO enquiries (name, contact_person, mobile_number, email, address, comment, type, lead_source, msg_sent, status, added_by, assigned_to)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
     const [result] = await pool.query(sql, [
       name || '',
@@ -164,6 +164,7 @@ export async function POST(req) {
       address || '',
       comment || '',
       type || 'Other',
+      lead_source || 'Direct',
       msg_sent || 'No',
       status || 'Pending',
       userId,

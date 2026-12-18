@@ -11,7 +11,29 @@ export async function GET(req) {
     sql += ' ORDER BY created_at DESC LIMIT 50';
 
     const notifications = await query(sql);
-    return NextResponse.json({ notifications });
+
+    let emailNotifications = [];
+    try {
+      const receivedEmails = await query(
+        `SELECT id, recipient_email, subject, sent_at, enquiry_id
+         FROM email_logs
+         WHERE LOWER(COALESCE(direction, '')) IN ('received', 'inbound', 'in')
+         ORDER BY sent_at DESC
+         LIMIT 15`
+      );
+      emailNotifications = (receivedEmails || []).map((el) => ({
+        id: `email-${el.id}`,
+        title: `Email from ${el.recipient_email || 'Unknown'}`,
+        message: el.subject || '(No Subject)',
+        link: el.enquiry_id ? `/enquiries?id=${el.enquiry_id}` : '/email-logs',
+        is_read: false,
+        created_at: el.sent_at,
+      }));
+    } catch {
+      emailNotifications = [];
+    }
+
+    return NextResponse.json({ notifications: [...notifications, ...emailNotifications] });
   } catch (error) {
     console.error('Error fetching notifications:', error);
     return NextResponse.json({ error: 'Failed to fetch notifications' }, { status: 500 });

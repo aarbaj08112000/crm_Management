@@ -23,6 +23,7 @@ export default function AddPage() {
           Address: '123 Main St, City',
           Comment: 'Looking for info',
           Type: 'School',
+          Source: 'Website',
         },
       ];
 
