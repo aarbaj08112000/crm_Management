@@ -14,12 +14,13 @@ import {
   ShieldCheck, 
   Eye, 
   EyeOff,
-  X
+  X,
+  Rocket
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const loginSchema = z.object({
-  email: z.string().min(1, 'Email or Username is required'),
+  email: z.string().min(1, 'Email is required'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
 });
 
@@ -63,117 +64,134 @@ export default function LoginPage() {
     }
   };
 
-  const projectName = companySettings?.project_name || 'EnquiryPro';
+  const companyName = companySettings?.company_name || 'Code Crafter Infotech';
+  const shortBrandName = companyName.replace(/infotech/i, '').trim() || companyName;
+  const projectName = 'CRM';
 
   return (
-    <div className="min-h-screen relative flex items-center justify-center p-4 overflow-hidden bg-slate-950">
-      {/* Background Image with Overlay */}
-      <div 
-        className="absolute inset-0 z-0 bg-cover bg-center bg-no-repeat scale-105"
-        style={{ backgroundImage: "url('/login-bg.png')" }}
-      />
-      <div className="absolute inset-0 z-1 bg-slate-950/60 backdrop-blur-[2px]" />
+    <div className="min-h-screen flex items-center justify-center p-4 bg-[#f1f5f9] dark:bg-slate-950">
+      <div className="w-full max-w-5xl bg-white dark:bg-slate-900 rounded-2xl shadow-xl overflow-hidden grid grid-cols-1 md:grid-cols-2 border border-slate-200/80 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-500">
+        {/* Left Side: Office Image + Dynamic Company Branding */}
+        <div
+          className="relative min-h-[360px] md:min-h-[600px] bg-cover bg-center flex flex-col justify-between p-8 text-white"
+          style={{ backgroundImage: "url('/images/login-bg.jpg')" }}
+        >
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-slate-950/50" />
 
-      <div className="w-full max-w-md z-10 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-1000">
-        <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-blue-600 shadow-2xl shadow-blue-500/40 mb-4 rotate-3 hover:rotate-0 transition-transform duration-500">
-            <ShieldCheck className="w-10 h-10 text-white" />
-          </div>
-          <h1 className="text-5xl font-black tracking-tighter text-white">
-            {projectName}
-          </h1>
-          <p className="text-slate-400 font-medium">Secure Admin Portal Access</p>
-        </div>
-
-        <div className="bg-slate-900/40 backdrop-blur-xl border border-white/10 rounded-3xl shadow-2xl overflow-hidden">
-          <div className="p-8 space-y-6">
-            <div className="space-y-1">
-              <h2 className="text-2xl font-bold text-white">Welcome Back</h2>
-              <p className="text-sm text-slate-400">Please enter your credentials to continue</p>
+          <div className="relative -top-3 z-10 flex items-center gap-3.5 select-none">
+            <div className="flex items-center justify-center w-[46px] h-[46px] rounded-[14px] bg-gradient-to-br from-pink-500 via-purple-500 to-indigo-600 p-[1.5px] shadow-[0_0_20px_rgba(217,70,239,0.25)] shrink-0">
+              <div className="flex items-center justify-center w-full h-full bg-[#0B1120] rounded-[12.5px]">
+                <img src="/logo.png" alt="Company Logo" className="w-7 h-7 object-contain" />
+              </div>
             </div>
-
-            {serverError && (
-              <div className="bg-rose-500/10 border border-rose-500/20 text-rose-400 px-4 py-3 rounded-xl flex items-center gap-3 text-sm animate-in shake-in duration-300">
-                <AlertCircle className="w-5 h-5 shrink-0" />
-                <span>{serverError}</span>
+            <div className="flex flex-col items-start justify-center gap-1 mt-0.5">
+              <div className="flex items-center gap-2">
+                <span className="text-[20px] font-bold text-white tracking-tight leading-none">
+                  {shortBrandName}
+                </span>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-blue-400 bg-blue-900/30 border border-blue-700/50 px-1.5 py-0.5 rounded leading-none shrink-0">
+                  CRM
+                </span>
               </div>
-            )}
-
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-500 uppercase tracking-widest px-1">Email or Username</label>
-                <div className="relative group">
-                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 group-focus-within:text-blue-500 transition-colors" />
-                  <input
-                    {...register('email')}
-                    className={cn(
-                      "w-full pl-12 pr-4 py-4 bg-slate-800/50 border border-slate-700/50 text-white rounded-2xl focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 outline-none transition-all placeholder:text-slate-600 dark:text-slate-300",
-                      errors.email && "border-rose-500/50 focus:ring-rose-500/50 focus:border-rose-500"
-                    )}
-                    placeholder="Enter email or username"
-                  />
-                </div>
-                {errors.email && <p className="text-xs text-rose-400 px-1 font-medium italic">{errors.email.message}</p>}
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between px-1">
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-widest">Password</label>
-                  <button 
-                    type="button"
-                    onClick={() => setShowForgotModal(true)}
-                    className="text-xs font-bold text-blue-500 hover:text-blue-400 transition-colors uppercase tracking-widest"
-                  >
-                    Forgot?
-                  </button>
-                </div>
-                <div className="relative group">
-                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 group-focus-within:text-blue-500 transition-colors" />
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    {...register('password')}
-                    className={cn(
-                      "w-full pl-12 pr-12 py-4 bg-slate-800/50 border border-slate-700/50 text-white rounded-2xl focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 outline-none transition-all placeholder:text-slate-600 dark:text-slate-300",
-                      errors.password && "border-rose-500/50 focus:ring-rose-500/50 focus:border-rose-500"
-                    )}
-                    placeholder="••••••••"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white transition-colors"
-                  >
-                    {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                  </button>
-                </div>
-                {errors.password && <p className="text-xs text-rose-400 px-1 font-medium italic">{errors.password.message}</p>}
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-4 bg-blue-600 text-white font-black rounded-2xl shadow-lg shadow-blue-600/30 hover:bg-blue-500 hover:-translate-y-1 active:translate-y-0 transition-all flex items-center justify-center gap-3 disabled:opacity-70 disabled:hover:translate-y-0"
-              >
-                {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "AUTHENTICATE"}
-              </button>
-            </form>
+              <p className="text-[11px] font-medium text-slate-300 tracking-wide">
+                Customer Relationship Management
+              </p>
+            </div>
           </div>
-          
-          <div className="px-8 py-4 bg-white dark:bg-slate-900/5 border-t border-white/5 flex items-center justify-center">
-            <p className="text-[10px] text-slate-500 font-bold uppercase tracking-[0.2em]">
-              Authorized Personnel Only
+
+          <div className="relative z-10 space-y-1.5">
+            <h2 className="text-2xl font-bold tracking-tight text-white">Welcome Back</h2>
+            <p className="text-xs text-slate-200/90 leading-relaxed max-w-xs">
+              Access your {companyName} {projectName} workspace and manage enquiries seamlessly.
             </p>
           </div>
         </div>
-        
-        <div className="flex flex-col items-center gap-4">
-          <div className="flex items-center gap-6">
-            <p className="text-slate-600 dark:text-slate-300 text-[11px] font-bold uppercase tracking-widest underline cursor-pointer hover:text-slate-500 transition-colors">Privacy Policy</p>
-            <div className="h-4 w-[1px] bg-slate-800" />
-            <p className="text-slate-600 dark:text-slate-300 text-[11px] font-bold uppercase tracking-widest underline cursor-pointer hover:text-slate-500 transition-colors">Terms of Service</p>
+
+        {/* Right Side: Sign In Form */}
+        <div className="p-8 md:p-12 flex flex-col justify-center bg-white dark:bg-slate-900">
+          <div className="flex flex-col items-center text-center mb-6">
+            <div className="w-10 h-10 rounded-full bg-violet-100 dark:bg-violet-900/40 text-violet-600 dark:text-violet-400 flex items-center justify-center mb-3">
+              <Rocket className="w-5 h-5" />
+            </div>
+            <h1 className="text-xl font-bold text-slate-900 dark:text-white">Welcome Back</h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Sign in to continue to {companyName} {projectName}
+            </p>
           </div>
-          <p className="text-slate-500 text-[11px] font-bold uppercase tracking-widest text-center">
-            &copy; 2026 All rights reserved by <span className="text-blue-500/80">Code Crafter Infotech</span>
+
+          {serverError && (
+            <div className="mb-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 px-3.5 py-2.5 rounded-xl flex items-center gap-2.5 text-xs">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{serverError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                Email
+              </label>
+              <input
+                {...register('email')}
+                className={cn(
+                  "w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg text-sm focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 outline-none transition-all placeholder:text-slate-400",
+                  errors.email && "border-rose-400 focus:border-rose-500"
+                )}
+                placeholder="Enter your email"
+              />
+              {errors.email && <p className="text-xs text-rose-500 mt-1">{errors.email.message}</p>}
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                Password
+              </label>
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  {...register('password')}
+                  className={cn(
+                    "w-full px-3.5 pr-10 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-lg text-sm focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 outline-none transition-all placeholder:text-slate-400",
+                    errors.password && "border-rose-400 focus:border-rose-500"
+                  )}
+                  placeholder="••••••••"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              {errors.password && <p className="text-xs text-rose-500 mt-1">{errors.password.message}</p>}
+            </div>
+
+            <div className="flex items-center justify-between text-xs pt-0.5">
+              <label className="flex items-center gap-2 text-slate-500 dark:text-slate-400 cursor-pointer select-none">
+                <input type="checkbox" className="rounded border-slate-300 text-violet-600 focus:ring-violet-500" />
+                <span>Remember me</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowForgotModal(true)}
+                className="font-semibold text-violet-600 hover:text-violet-700 dark:text-violet-400 cursor-pointer"
+              >
+                Forgot Password?
+              </button>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-2.5 bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold rounded-full shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-70 cursor-pointer mt-2"
+            >
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Sign In"}
+            </button>
+          </form>
+
+          <p className="text-[11px] text-slate-400 text-center mt-6">
+            Authorized Personnel Only · <span className="font-semibold text-violet-600 dark:text-violet-400">{companyName}</span>
           </p>
         </div>
       </div>
