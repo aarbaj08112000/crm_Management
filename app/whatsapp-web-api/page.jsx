@@ -531,10 +531,18 @@ export default function WhatsAppWebApiMessenger() {
             })
             .catch(() => {});
         }
+        let urlMatchId = null;
+        if (typeof window !== 'undefined') {
+          const qPhone = new URLSearchParams(window.location.search).get('phone');
+          if (qPhone) {
+            const qNorm = normalizePhone(qPhone).slice(-10);
+            const matched = merged.find((c) => c.phone && normalizePhone(c.phone).slice(-10) === qNorm);
+            if (matched) urlMatchId = matched.id;
+          }
+        }
+        setActiveChatId((prev) => prev || urlMatchId || firstId);
         return merged;
       });
-
-      setActiveChatId((prev) => prev || firstId);
     } catch (err) {
       console.error('Error syncing contacts/chats:', err);
     }

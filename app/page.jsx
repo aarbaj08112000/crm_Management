@@ -587,7 +587,7 @@ export default function Dashboard() {
                   {/* Stage 4 */}
                   <div>
                     <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
-                      <span>Stage 4: Admission Finalized</span>
+                      <span>Stage 4: Won</span>
                       <span className="text-emerald-600 dark:text-emerald-400">{funnelData.converted} ({Math.round((funnelData.converted/Math.max(funnelData.received, 1))*100)}%)</span>
                     </div>
                     <div className="h-2 w-full bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">

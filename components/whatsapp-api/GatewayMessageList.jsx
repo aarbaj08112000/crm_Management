@@ -137,14 +137,9 @@ export default function GatewayMessageList({
       className="flex-1 overflow-y-auto px-4 md:px-10 py-4 space-y-2"
       style={{
         backgroundColor: '#efeae2',
-        backgroundImage: `url("data:image/svg+xml,%3Csvg width='80' height='80' viewBox='0 0 80 80' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23d1c7b8' stroke-width='1.2' stroke-opacity='0.45'%3E%3Ccircle cx='16' cy='16' r='6'/%3E%3Cpath d='M52 12l8 4-4 8-8-4z'/%3E%3Cpath d='M14 52c4-4 10-4 14 0'/%3E%3Crect x='50' y='48' width='12' height='10' rx='3'/%3E%3Cpath d='M36 32l4 6h-8z'/%3E%3C/g%3E%3C/svg%3E")`,
+        backgroundImage: "url('/images/whatsapp-bg.png')",
         backgroundRepeat: 'repeat',
-      }}
-      style={{
-        backgroundImage: "url('https://web.whatsapp.com/img/bg-chat-tile-light_686b98c9fdffef3f63127759e2057750.png')",
-        backgroundRepeat: 'repeat',
-        backgroundSize: '366px 666px',
-        backgroundColor: '#efeae2',
+        backgroundSize: '420px auto',
       }}
       onClick={() => {
         setOpenMenuId(null);
