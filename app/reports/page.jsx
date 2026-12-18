@@ -12,6 +12,7 @@ import {
   Target,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import * as XLSX from 'xlsx';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -83,41 +84,37 @@ export default function ReportsPage() {
     fetchReports();
   }, [fetchReports]);
 
-  const exportCsv = () => {
+  const exportExcel = () => {
     if (!data?.agentPerformance?.length) return;
-    const headers = [
-      'Agent',
-      'Role',
-      'Assigned Leads',
-      'Won Leads',
-      'Conversion %',
-      'Calls Made',
-      'Avg Call (sec)',
-      'Emails Sent',
-    ];
     const rows = data.agentPerformance.map((a) => {
       const assigned = Number(a.assigned_leads || 0);
       const won = Number(a.won_leads || 0);
-      const conv = assigned > 0 ? ((won / assigned) * 100).toFixed(1) : '0.0';
-      return [
-        `"${(a.name || '').replace(/"/g, '""')}"`,
-        `"${(a.role || '').replace(/"/g, '""')}"`,
-        assigned,
-        won,
-        conv,
-        Number(a.calls_made || 0),
-        Number(a.avg_call_sec || 0),
-        Number(a.emails_sent || 0),
-      ].join(',');
+      const conv = assigned > 0 ? Number(((won / assigned) * 100).toFixed(1)) : 0;
+      return {
+        Agent: a.name || '',
+        Role: a.role || '',
+        'Assigned Leads': assigned,
+        'Won Leads': won,
+        'Conversion %': conv,
+        'Calls Made': Number(a.calls_made || 0),
+        'Avg Call (sec)': Number(a.avg_call_sec || 0),
+        'Emails Sent': Number(a.emails_sent || 0),
+      };
     });
-    const csv = [headers.join(','), ...rows].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `crm-team-report-${range}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = [
+      { wch: 24 },
+      { wch: 14 },
+      { wch: 16 },
+      { wch: 14 },
+      { wch: 15 },
+      { wch: 13 },
+      { wch: 16 },
+      { wch: 14 },
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Team Report');
+    XLSX.writeFile(wb, `crm-team-report-${range}.xlsx`);
   };
 
   const kpis = data?.kpis || {};
@@ -234,12 +231,12 @@ export default function ReportsPage() {
           </button>
 
           <button
-            onClick={exportCsv}
+            onClick={exportExcel}
             disabled={!agentList.length}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50 shadow-sm"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50 shadow-sm cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
-            Export CSV
+            Export Excel
           </button>
         </div>
       </div>

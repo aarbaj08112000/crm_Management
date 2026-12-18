@@ -60,7 +60,7 @@ export default function SettingsPage() {
     <div className="p-8 max-w-4xl mx-auto animate-in fade-in zoom-in-95 duration-300">
       <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-xl overflow-hidden border border-slate-100">
         <div className="bg-gradient-to-r from-blue-600 to-indigo-700 p-8 text-white flex items-center gap-4">
-          <div className="p-3 bg-white dark:bg-slate-900/10 rounded-2xl backdrop-blur-sm">
+          <div className="p-3 bg-white/20 dark:bg-slate-900/20 rounded-2xl backdrop-blur-sm text-white">
             <Building2 className="w-8 h-8" />
           </div>
           <div>

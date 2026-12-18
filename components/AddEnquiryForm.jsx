@@ -13,10 +13,19 @@ import PhoneInput from 'react-phone-input-2';
 import 'react-phone-input-2/lib/style.css';
 
 const schema = z.object({
-  name: z.string().min(2, 'Name is required'),
+  name: z
+    .string({ required_error: 'Company / Lead Name is required' })
+    .trim()
+    .min(1, 'Company / Lead Name is required')
+    .min(2, 'Company / Lead Name must be at least 2 characters'),
   contact_person: z.string().optional(),
-  mobile: z.string().min(10, 'Invalid number'),
-  email: z.string().email('Enter a valid email').or(z.literal('')).optional(),
+  mobile: z
+    .string({ required_error: 'Mobile number is required' })
+    .refine(
+      (val) => String(val || '').replace(/\D/g, '').length >= 10,
+      'Please enter a valid mobile number (at least 10 digits)'
+    ),
+  email: z.string().email('Please enter a valid email address').or(z.literal('')).optional(),
   address: z.string().optional(),
   comment: z.string().optional(),
   type: z.string().default('Other'),
@@ -219,7 +228,7 @@ export default function AddEnquiryForm() {
                 />
                 <div className={cn(
                   "px-6 py-2 rounded-xl border border-slate-200 dark:border-[#27272A] font-bold text-xs uppercase tracking-wider transition-all duration-300",
-                  "bg-white dark:bg-[#1A1A1A] text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-[#27272A] peer-checked:bg-slate-900 dark:peer-checked:bg-[#27272A] peer-checked:text-white dark:peer-checked:text-slate-100 peer-checked:border-slate-900 dark:peer-checked:border-blue-500 peer-checked:shadow-lg dark:peer-checked:shadow-none"
+                  "bg-white dark:bg-[#1A1A1A] text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-[#27272A] peer-checked:bg-slate-900 peer-checked:hover:bg-slate-800 dark:peer-checked:bg-[#27272A] dark:peer-checked:hover:bg-[#333338] peer-checked:text-white dark:peer-checked:text-slate-100 peer-checked:border-slate-900 dark:peer-checked:border-blue-500 peer-checked:shadow-lg dark:peer-checked:shadow-none"
                 )}>
                   {option.label}
                 </div>

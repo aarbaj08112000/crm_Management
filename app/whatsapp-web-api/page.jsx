@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
-  Search, Paperclip, Smile, Send, Plus, CheckCheck, FileText, X
+  Search, Paperclip, Smile, Send, Plus, CheckCheck, FileText, X, MessageSquare, MessagesSquare, ShieldCheck, MessageSquarePlus, Lock
 } from 'lucide-react';
 import EmojiPicker from 'emoji-picker-react';
 import GatewayConnectionStatus from '@/components/whatsapp-api/GatewayConnectionStatus';
@@ -26,7 +26,7 @@ function normalizePhone(val) {
 }
 
 export default function WhatsAppWebApiMessenger() {
-  const { user, permissions } = useApp();
+  const { user, permissions, companySettings } = useApp();
   const isAdmin = user?.role === 'admin';
   const hasGatewayAccess =
     isAdmin ||
@@ -540,7 +540,7 @@ export default function WhatsAppWebApiMessenger() {
             if (matched) urlMatchId = matched.id;
           }
         }
-        setActiveChatId((prev) => prev || urlMatchId || firstId);
+        setActiveChatId((prev) => prev || urlMatchId || null);
         return merged;
       });
     } catch (err) {
@@ -931,7 +931,7 @@ export default function WhatsAppWebApiMessenger() {
     >
       {/* ── LEFT SIDEBAR ─────────────────────────────────────────────── */}
       <div className="w-[320px] lg:w-[350px] bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-700 flex flex-col flex-shrink-0 overflow-hidden">
-        <div className="p-4 border-b flex justify-between items-center bg-emerald-50 dark:bg-emerald-900/20 flex-shrink-0">
+        <div className="p-4 border-b border-emerald-200/70 dark:border-emerald-800/40 flex justify-between items-center bg-emerald-50 dark:bg-emerald-900/20 flex-shrink-0">
           <div>
             <label className="text-[10px] text-emerald-600 font-bold mb-1 block uppercase tracking-wider">Connection Status</label>
             <div className="flex items-center gap-2">
@@ -965,7 +965,7 @@ export default function WhatsAppWebApiMessenger() {
                 </div>
               </div>
 
-        <div className="p-4 border-b bg-white dark:bg-slate-900 flex-shrink-0">
+        <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex-shrink-0">
           <div className="relative group">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-emerald-500" />
             <input
@@ -1014,7 +1014,7 @@ export default function WhatsAppWebApiMessenger() {
                 </div>
               </div>
 
-        <div className="flex-1 overflow-y-auto bg-slate-50 dark:bg-slate-800">
+        <div className="flex-1 overflow-y-auto bg-white dark:bg-slate-900 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded-full dark:[&::-webkit-scrollbar-thumb]:bg-slate-700">
           {conversations
             .filter((c) => {
               if (chatFilter === 'unread' && !(c.unreadCount > 0)) return false;
@@ -1040,10 +1040,10 @@ export default function WhatsAppWebApiMessenger() {
                     setActiveChatId(chat.id);
                     setConversations((prev) => prev.map((c) => (c.id === chat.id ? { ...c, unreadCount: 0 } : c)));
                   }}
-                  className={`flex p-4 border-b border-slate-100 cursor-pointer transition-all relative ${
+                  className={`flex items-center px-3.5 py-2.5 border-b border-slate-100 dark:border-slate-800 cursor-pointer transition-all relative ${
                     chat.id === activeChatId
-                      ? 'bg-white dark:bg-slate-900 shadow-[inset_4px_0_0_0_#10b981]'
-                      : 'hover:bg-white dark:hover:bg-slate-900/60'
+                      ? 'bg-slate-50 dark:bg-slate-900 shadow-[inset_4px_0_0_0_#10b981]'
+                      : 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/70'
                   }`}
                 >
                   <div className="relative flex-shrink-0 mr-4">
@@ -1091,7 +1091,7 @@ export default function WhatsAppWebApiMessenger() {
       {/* ── CHAT AREA ────────────────────────────────────────────────── */}
       <div className="flex-1 flex flex-col overflow-hidden">
         <div
-          className="bg-white dark:bg-slate-900 px-6 py-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-700 flex-shrink-0 shadow-sm"
+          className={`bg-white dark:bg-slate-900 px-6 ${activeContact ? 'py-4' : 'py-3'} flex items-center justify-between border-b border-slate-200 dark:border-slate-700 flex-shrink-0 shadow-sm`}
         >
           {activeContact ? (
             <div className="flex items-center gap-4">
@@ -1148,9 +1148,15 @@ export default function WhatsAppWebApiMessenger() {
                     </div>
                   </div>
           ) : (
-            <div className="text-sm font-medium text-slate-400">Select a conversation to start messaging</div>
+            <div className="w-full flex items-center justify-between">
+              <span className="text-sm font-medium text-slate-500">No conversation selected</span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                WhatsApp Gateway Ready
+              </span>
+            </div>
           )}
-              </div>
+        </div>
 
         {activeContact ? (
           <>
@@ -1276,9 +1282,49 @@ export default function WhatsAppWebApiMessenger() {
             </form>
           </>
         ) : (
-          <div className="flex-1 flex items-center justify-center bg-[#efeae2] text-slate-500 text-sm">
-            Choose a contact from the left to view messages.
+          <div className="flex-1 flex flex-col items-center justify-between bg-[#f7f5f3] dark:bg-slate-900/60 px-6 py-10 text-center select-none">
+            <div />
+            <div className="max-w-md flex flex-col items-center">
+              <div className="relative mb-6">
+                <div className="w-16 h-16 rounded-2xl bg-white dark:bg-slate-800 shadow-[0_2px_10px_rgba(0,0,0,0.06)] border border-slate-200/80 dark:border-slate-700 flex items-center justify-center">
+                  <img src="/images/wa-empty-icon.png" alt="WhatsApp" className="w-7 h-7 object-contain" />
                 </div>
+                <div className="absolute -bottom-1.5 -right-1.5 w-6 h-6 rounded-full bg-[#e7f8ed] border border-[#bbf7d0] flex items-center justify-center shadow-xs">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#16a34a]" />
+                </div>
+              </div>
+              <h2 className="text-[20px] font-medium tracking-tight text-[#111b21] dark:text-slate-100 mb-1.5">
+                Select a conversation to start messaging
+              </h2>
+              <p className="text-[13px] text-[#667781] dark:text-slate-400 leading-relaxed mb-6 max-w-sm">
+                Choose any contact or group on the left to view thread history, or start a new WhatsApp chat directly from your CRM.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const input = document.querySelector('input[placeholder*="Search conversations"]');
+                    if (input) input.focus();
+                  }}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#2e6b3e] hover:bg-[#245732] text-white text-[13px] font-medium shadow-xs transition cursor-pointer"
+                >
+                  <MessageSquarePlus className="w-4 h-4" />
+                  Start New Conversation
+                </button>
+                <Link
+                  href="/whatsapp-templates-api"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-[#111b21] dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[13px] font-medium shadow-xs transition"
+                >
+                  <FileText className="w-4 h-4 text-[#54656f]" />
+                  Browse Templates
+                </Link>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 text-xs text-slate-400">
+              <Lock className="w-3.5 h-3.5 text-slate-400" />
+              <span>Connected securely via your CRM WhatsApp Gateway</span>
+            </div>
+          </div>
         )}
             </div>
 
