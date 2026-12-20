@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Phone, PhoneIncoming, PhoneOutgoing, Clock, Loader2, Play, AlertCircle, Filter, X } from 'lucide-react';
+import * as XLSX from 'xlsx';
+import { Phone, PhoneIncoming, PhoneOutgoing, Clock, Loader2, Play, AlertCircle, Filter, X, Download } from 'lucide-react';
 import { Card, CardContent } from '@/components/Card';
 import { formatLeadCode } from '@/lib/utils';
 import { useApp } from '@/context/AppContext';
@@ -18,12 +19,14 @@ export default function CallLogsPage() {
   const [filters, setFilters] = useState({
     startDate: '',
     endDate: '',
-    salespersonId: ''
+    salespersonId: '',
+    notes: ''
   });
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
   const [limit, setLimit] = useState(10);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     fetchUsers();
@@ -52,6 +55,7 @@ export default function CallLogsPage() {
       if (filters.startDate) queryParams.append('startDate', filters.startDate);
       if (filters.endDate) queryParams.append('endDate', filters.endDate);
       if (filters.salespersonId) queryParams.append('salespersonId', filters.salespersonId);
+      if (filters.notes) queryParams.append('notes', filters.notes);
       queryParams.append('page', page);
       queryParams.append('limit', limit);
       
@@ -81,7 +85,7 @@ export default function CallLogsPage() {
   };
 
   const clearFilters = () => {
-    setFilters({ startDate: '', endDate: '', salespersonId: '' });
+    setFilters({ startDate: '', endDate: '', salespersonId: '', notes: '' });
     setPage(1);
   };
 
@@ -90,6 +94,64 @@ export default function CallLogsPage() {
     const m = Math.floor(seconds / 60);
     const s = seconds % 60;
     return m > 0 ? `${m}m ${s}s` : `${s}s`;
+  };
+
+  const handleExportExcel = async () => {
+    try {
+      setExporting(true);
+      const queryParams = new URLSearchParams();
+      if (filters.startDate) queryParams.append('startDate', filters.startDate);
+      if (filters.endDate) queryParams.append('endDate', filters.endDate);
+      if (filters.salespersonId) queryParams.append('salespersonId', filters.salespersonId);
+      if (filters.notes) queryParams.append('notes', filters.notes);
+      queryParams.append('page', '1');
+      queryParams.append('limit', '10000');
+
+      const response = await fetch(`/api/smartoperator/logs?${queryParams.toString()}`);
+      const data = await response.json();
+      const exportLogs = data.logs || [];
+
+      const rows = exportLogs.map((log) => {
+        const rawFrom = String(log.from_number || '');
+        const fromMatch = rawFrom.startsWith('client:') ? null : rawFrom.match(/(\+?\d{10,15})/);
+        const leadName = [log.lead_company_name || log.contact_name, log.lead_contact_name].filter(Boolean).join(' - ');
+        return {
+          Date: new Date(log.created_at).toLocaleString(),
+          'Lead Code': String(log.source_type).toUpperCase() === 'LEAD' && log.source_id
+            ? formatLeadCode(log.source_id, log.created_at, companySettings)
+            : '-',
+          Salesperson: log.user_name || `User ID: ${log.user_id}`,
+          'Salesperson Number': fromMatch ? fromMatch[1] : '',
+          'Lead / Contact': leadName || '-',
+          'Customer Number': log.display_number || '',
+          Direction: log.direction === 'incoming' ? 'Incoming' : 'Outgoing',
+          Status: log.status || 'unknown',
+          Duration: formatDuration(log.duration_seconds),
+          'Summary / Notes': log.call_notes || '',
+          'Recording URL': log.recording_url || '',
+        };
+      });
+
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const headers = rows.length > 0
+        ? Object.keys(rows[0])
+        : ['Date', 'Lead Code', 'Salesperson', 'Salesperson Number', 'Lead / Contact', 'Customer Number', 'Direction', 'Status', 'Duration', 'Summary / Notes', 'Recording URL'];
+      ws['!cols'] = headers.map((key) => {
+        const maxLen = rows.reduce((max, r) => Math.max(max, String(r[key] ?? '').length), key.length);
+        return { wch: Math.min(Math.max(maxLen + 3, 12), 75) };
+      });
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Call Logs');
+
+      const dateTag = filters.startDate || filters.endDate
+        ? `${filters.startDate || 'start'}_to_${filters.endDate || 'end'}`
+        : new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `call_logs_${dateTag}.xlsx`);
+    } catch (err) {
+      console.error('Export error:', err);
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
@@ -104,6 +166,14 @@ export default function CallLogsPage() {
             <p className="text-slate-500">History of all calls made from the CRM.</p>
           </div>
         </div>
+        <button
+          onClick={handleExportExcel}
+          disabled={exporting || loading}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-60 shadow-sm cursor-pointer transition-colors"
+        >
+          {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+          {exporting ? 'Exporting...' : 'Export Excel'}
+        </button>
       </div>
 
       {/* Filters Section */}
@@ -146,7 +216,18 @@ export default function CallLogsPage() {
                 ))}
               </select>
             </div>
-            {(filters.startDate || filters.endDate || filters.salespersonId) && (
+            <div className="flex-1 space-y-1">
+              <label className="text-xs font-medium text-slate-500 uppercase tracking-wider">Summary / Notes</label>
+              <input
+                type="text"
+                name="notes"
+                value={filters.notes}
+                onChange={handleFilterChange}
+                placeholder="Search summary or notes..."
+                className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+            {(filters.startDate || filters.endDate || filters.salespersonId || filters.notes) && (
               <button
                 onClick={clearFilters}
                 className="px-4 py-2 border border-red-200 text-red-600 rounded-lg text-sm font-medium hover:bg-red-50 flex items-center gap-2 transition-colors"
@@ -221,6 +302,17 @@ export default function CallLogsPage() {
                       >
                         {log.user_name || `User ID: ${log.user_id}`}
                       </button>
+                      {(() => {
+                        const raw = String(log.from_number || '');
+                        if (!raw || raw.startsWith('client:')) return null;
+                        const match = raw.match(/(\+?\d{10,15})/);
+                        if (!match) return null;
+                        return (
+                          <div className="text-[11px] font-normal text-slate-500 dark:text-slate-400 mt-0.5">
+                            {match[1]}
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">

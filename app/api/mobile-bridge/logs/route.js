@@ -62,7 +62,11 @@ export async function POST(request) {
 
     try {
       await pool.query('ALTER TABLE call_logs ADD COLUMN call_direction VARCHAR(20) NULL');
-    } catch (_colErr) {}
+    } catch (_colErr) { }
+
+    // Store only the clean phone number from the connected SIM
+    const fromMatch = String(fromNumber || '').match(/(\+?\d{10,15})/);
+    const cleanFromNumber = fromMatch ? fromMatch[1] : '';
 
     const [result] = await pool.query(
       `INSERT INTO call_logs
@@ -72,7 +76,7 @@ export async function POST(request) {
         uid,
         resolvedSourceType,
         resolvedSourceId,
-        String(fromNumber || '').slice(0, 50),
+        cleanFromNumber.slice(0, 50),
         String(toNumber || '').slice(0, 50),
         status,
         dur,
@@ -132,4 +136,5 @@ export async function PATCH(request) {
     return NextResponse.json({ success: false, error: 'Failed to save call notes' }, { status: 500 });
   }
 }
+
 

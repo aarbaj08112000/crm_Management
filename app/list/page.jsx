@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import * as XLSX from 'xlsx';
 import {
   Search,
   Mail,
@@ -25,6 +26,7 @@ import {
   List,
   Phone,
   ArrowRight,
+  Download,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useCalling } from '@/context/CallingContext';
@@ -126,6 +128,13 @@ export default function ListPage() {
     ['Mobile Calling', 'Mobile Bridge', 'SIM Calling'].includes(p.menu_name)
   );
   const hasMobileBridgeAccess = mobileBridgePerm ? Boolean(mobileBridgePerm.can_view) : true;
+
+  const exportPerm = currentUser?.permissions?.find(p => p.menu_name === 'Enquiry Export');
+  const hasEnquiryExportAccess = exportPerm
+    ? Boolean(exportPerm.can_view)
+    : (currentUser?.role === 'admin' || currentUser?.role === 'Admin');
+
+  const [exportingEnquiries, setExportingEnquiries] = useState(false);
 
   const fetchEnquiries = useCallback(async () => {
     setLoading(true);
@@ -281,6 +290,58 @@ export default function ListPage() {
     window.location.href = `/whatsapp-web-api?phone=${encodeURIComponent(phone)}`;
   };
 
+  const handleExportEnquiries = async () => {
+    try {
+      setExportingEnquiries(true);
+      const res = await fetch('/api/enquiries/export');
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        showToast(data.error || 'Failed to export enquiries', 'error');
+        return;
+      }
+
+      const rows = (data.enquiries || []).map((e) => ({
+        'Lead Code': formatLeadCode(e.enquiry_id, e.added_date, companySettings),
+        'Enquiry ID': e.enquiry_id,
+        Name: e.name || '',
+        'Contact Person': e.contact_person || '',
+        'Mobile Number': e.mobile_number || '',
+        'WhatsApp Number': e.whatsapp_number || '',
+        Email: e.email || '',
+        Address: e.address || '',
+        Type: e.type || '',
+        Status: e.status || '',
+        'Lead Source': e.lead_source || '',
+        'Msg Sent': e.msg_sent || '',
+        'Msg Sent At': e.msg_sent_at ? new Date(e.msg_sent_at).toLocaleString() : '',
+        'Assigned To': e.assigned_to_name || (e.assigned_to ? `User #${e.assigned_to}` : 'Unassigned'),
+        'Added By': e.added_by_name || (e.added_by ? `User #${e.added_by}` : ''),
+        'Added Date': e.added_date ? new Date(e.added_date).toLocaleString() : '',
+        Comment: e.comment || '',
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const headers = rows.length > 0
+        ? Object.keys(rows[0])
+        : ['Lead Code', 'Enquiry ID', 'Name', 'Contact Person', 'Mobile Number', 'WhatsApp Number', 'Email', 'Address', 'Type', 'Status', 'Lead Source', 'Msg Sent', 'Msg Sent At', 'Assigned To', 'Added By', 'Added Date', 'Comment'];
+      ws['!cols'] = headers.map((key) => {
+        const maxLen = rows.reduce((max, r) => Math.max(max, String(r[key] ?? '').length), key.length);
+        return { wch: Math.min(Math.max(maxLen + 3, 14), 60) };
+      });
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Enquiries Backup');
+      const today = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `enquiries_backup_${today}.xlsx`);
+      showToast(`Exported ${rows.length} enquiries`, 'success');
+    } catch (err) {
+      console.error(err);
+      showToast('Failed to export enquiries', 'error');
+    } finally {
+      setExportingEnquiries(false);
+    }
+  };
+
   return (
     <div className="p-6 w-full space-y-5 mb-20 md:mb-0 relative">
       {/* Header */}
@@ -295,13 +356,26 @@ export default function ListPage() {
           </p>
         </div>
 
-        <Link
-          href="/add"
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--color-blue-600)] hover:opacity-90 text-white text-xs font-semibold shadow-sm transition shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          Add Enquiry
-        </Link>
+        <div className="flex items-center gap-2 shrink-0">
+          {hasEnquiryExportAccess && (
+            <button
+              type="button"
+              onClick={handleExportEnquiries}
+              disabled={exportingEnquiries}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-semibold shadow-sm transition cursor-pointer"
+            >
+              {exportingEnquiries ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              {exportingEnquiries ? 'Exporting...' : 'Export Backup'}
+            </button>
+          )}
+          <Link
+            href="/add"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--color-blue-600)] hover:opacity-90 text-white text-xs font-semibold shadow-sm transition shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            Add Enquiry
+          </Link>
+        </div>
       </div>
 
       {/* Filters */}

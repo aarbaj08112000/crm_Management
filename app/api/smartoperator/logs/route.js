@@ -7,6 +7,7 @@ export async function GET(request) {
     const startDate = searchParams.get('startDate');
     const endDate = searchParams.get('endDate');
     const salespersonId = searchParams.get('salespersonId');
+    const notes = (searchParams.get('notes') || '').trim();
     const period = searchParams.get('period');
 
     const page = parseInt(searchParams.get('page')) || 1;
@@ -42,6 +43,11 @@ export async function GET(request) {
     if (salespersonId) {
       whereClause += ` AND c.user_id = ?`;
       queryParams.push(salespersonId);
+    }
+
+    if (notes) {
+      whereClause += ` AND c.call_notes LIKE ?`;
+      queryParams.push(`%${notes}%`);
     }
 
     const countQuery = `
