@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { Fragment, useState, useEffect, useMemo } from 'react';
 import {
   Plus,
   Save,
@@ -446,8 +446,8 @@ export default function RolesPage() {
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {Object.entries(groupedPermissions).map(([group, items]) => (
-                <>
-                  <tr key={`group-${group}`} className="bg-slate-50 dark:bg-slate-800/40">
+                <Fragment key={`group-${group}`}>
+                  <tr className="bg-slate-50 dark:bg-slate-800/40">
                     <td
                       colSpan={6}
                       className="px-5 py-2 text-[11px] font-bold text-[var(--color-blue-600)] uppercase tracking-wider"
@@ -510,7 +510,7 @@ export default function RolesPage() {
                       </tr>
                     );
                   })}
-                </>
+                </Fragment>
               ))}
               {Object.keys(groupedPermissions).length === 0 && (
                 <tr>

@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Menu, User, Bell, Search, LogOut, KeyRound, UserCircle2 } from 'lucide-react';
+import { Menu, User, Bell, Search, LogOut, KeyRound, UserCircle2, Smartphone } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { useCalling } from '@/context/CallingContext';
 import MyProfileDrawer from '@/components/MyProfileDrawer';
 import ChangePasswordModal from '@/components/ChangePasswordModal';
 import UserFormDrawer from '@/components/UserFormDrawer';
@@ -12,6 +13,7 @@ import ThemeToggle from '@/components/ThemeToggle';
 export default function Header({ isCollapsed, setIsCollapsed, user }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { mobileDevices, setMobileModalOpen, mobileBridgeEnabled } = useCalling();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [isProfileDrawerOpen, setIsProfileDrawerOpen] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
@@ -140,6 +142,28 @@ export default function Header({ isCollapsed, setIsCollapsed, user }) {
 
           <div className="flex items-center gap-4 border-l border-slate-200 dark:border-[#27272A] pl-6">
             
+            {(() => {
+              if (!mobileBridgeEnabled) return null;
+              const mobilePerm = user?.permissions?.find(p =>
+                ['Mobile Calling', 'Mobile Bridge', 'SIM Calling'].includes(p.menu_name)
+              );
+              const showMobileBtn = mobilePerm ? Boolean(mobilePerm.can_view) : true;
+              if (!showMobileBtn) return null;
+              return (
+                <button
+                  onClick={() => setMobileModalOpen(true)}
+                  title="Bind your mobile phone via QR for SIM calling"
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[#27272A] bg-slate-50 dark:bg-[#121212] hover:bg-slate-100 dark:hover:bg-[#1E1E22] text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+                >
+                  <Smartphone className="w-4 h-4 text-blue-600" />
+                  <span className="hidden sm:inline">
+                    {mobileDevices.length > 0 ? `SIM Bound (${mobileDevices.length})` : 'Bind Phone (QR)'}
+                  </span>
+                  <span className={`w-2 h-2 rounded-full ${mobileDevices.length > 0 ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                </button>
+              );
+            })()}
+
             <ThemeToggle />
 
             {/* Notification Bell */}

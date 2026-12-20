@@ -169,19 +169,20 @@ export default function CallLogsPage() {
                 <th className="px-6 py-4 font-medium">Number</th>
                 <th className="px-6 py-4 font-medium">Status</th>
                 <th className="px-6 py-4 font-medium">Duration</th>
+                <th className="px-6 py-4 font-medium">Summary / Notes</th>
                 <th className="px-6 py-4 font-medium">Recording</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center text-slate-400">
+                  <td colSpan={8} className="px-6 py-12 text-center text-slate-400">
                     <Loader2 className="w-6 h-6 animate-spin mx-auto" />
                   </td>
                 </tr>
               ) : logs.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center text-slate-500">
+                  <td colSpan={8} className="px-6 py-12 text-center text-slate-500">
                     No call logs found.
                   </td>
                 </tr>
@@ -234,7 +235,16 @@ export default function CallLogsPage() {
                               {log.lead_company_name || log.contact_name} {log.lead_contact_name ? `(${log.lead_contact_name})` : ''}
                             </div>
                           )}
-                          <div className="font-medium">{log.display_number}</div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">{log.display_number}</span>
+                            <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${
+                              log.direction === 'incoming'
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                            }`}>
+                              {log.direction === 'incoming' ? 'Incoming' : 'Outgoing'}
+                            </span>
+                          </div>
                         </div>
                       </div>
                     </td>
@@ -255,12 +265,15 @@ export default function CallLogsPage() {
                         {formatDuration(log.duration_seconds)}
                       </div>
                     </td>
+                    <td className="px-6 py-4 text-xs text-slate-600 dark:text-slate-300 max-w-xs whitespace-pre-line">
+                      {log.call_notes ? log.call_notes : <span className="text-slate-400">-</span>}
+                    </td>
                     <td className="px-6 py-4">
                       {log.recording_url ? (
                         <audio 
                           controls 
                           src={
-                            log.recording_url.startsWith('/uploads') || log.recording_url.includes('rpdigitalphone.com')
+                            log.recording_url.includes('/uploads') || log.recording_url.includes('rpdigitalphone.com')
                               ? log.recording_url 
                               : `/api/smartoperator/play?url=${encodeURIComponent(log.recording_url)}`
                           } 

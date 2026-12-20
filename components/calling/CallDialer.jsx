@@ -10,6 +10,7 @@ export default function CallDialer() {
     dialerVisible, 
     dialerMinimized, 
     currentNumber, 
+    currentCallerName,
     callDuration, 
     isMuted,
     setDialerVisible, 
@@ -54,7 +55,12 @@ export default function CallDialer() {
 
       {/* Body */}
       <div className="p-6 flex flex-col items-center">
-        <h3 className="text-xl font-bold text-gray-800 mb-1">{currentNumber || 'No Number'}</h3>
+        {currentCallerName && (
+          <p className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 text-center mb-1">
+            {currentCallerName}
+          </p>
+        )}
+        <h3 className="text-xl font-bold text-gray-800 dark:text-slate-100 mb-1">{currentNumber || 'No Number'}</h3>
         
         <div className="text-gray-500 mb-6 flex items-center gap-2">
           {callState === 'idle' && <span>Ready</span>}

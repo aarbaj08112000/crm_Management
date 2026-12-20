@@ -17,6 +17,7 @@ export async function middleware(request) {
     pathname.startsWith('/api/smartoperator/status') ||
     pathname.startsWith('/api/smartoperator/recording') ||
     pathname.startsWith('/api/smartoperator/play') ||
+    pathname.startsWith('/api/mobile-bridge/logs') ||
     pathname.startsWith('/api/vonage/voice') ||
     pathname.startsWith('/_next') ||
     pathname.startsWith('/uploads/templates/') ||

@@ -7,6 +7,8 @@ import Header from "@/components/Header";
 import { cn } from '@/lib/utils';
 import { CallingProvider } from '@/context/CallingContext';
 import CallDialer from '@/components/calling/CallDialer';
+import MobileBridgeModal from '@/components/calling/MobileBridgeModal';
+import CallSummaryModal from '@/components/calling/CallSummaryModal';
 import { useApp } from '@/context/AppContext';
 import ChatBot from '@/components/ChatBot';
 import GlobalGatewayNotifier from '@/components/whatsapp-api/GlobalGatewayNotifier';
@@ -49,6 +51,8 @@ export default function ClientLayout({ children }) {
         </div>
       </div>
       <CallDialer />
+      <MobileBridgeModal />
+      <CallSummaryModal />
       <GlobalGatewayNotifier />
       {/* <ChatBot /> */}
     </CallingProvider>

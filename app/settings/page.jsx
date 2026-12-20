@@ -14,6 +14,26 @@ export default function SettingsPage() {
     address: '',
     gst_number: ''
   });
+  const [callingForm, setCallingForm] = useState({
+    mobile_bridge_enabled: 'No',
+    mobile_bridge_url: 'http://192.168.1.46:4000',
+    virtual_calling_enabled: 'No'
+  });
+
+  useEffect(() => {
+    fetch('/api/settings/calling')
+      .then(r => r.json())
+      .then(d => {
+        if (!d.error) {
+          setCallingForm({
+            mobile_bridge_enabled: d.mobile_bridge_enabled || 'No',
+            mobile_bridge_url: d.mobile_bridge_url || `http://${window.location.hostname}:4000`,
+            virtual_calling_enabled: d.virtual_calling_enabled || 'No'
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (companySettings) {
@@ -37,13 +57,22 @@ export default function SettingsPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      const response = await fetch('/api/settings', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
-      });
+      const [response, callingRes] = await Promise.all([
+        fetch('/api/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(formData)
+        }),
+        fetch('/api/settings/calling', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(callingForm)
+        })
+      ]);
       
-      if (response.ok) {
+      if (response.ok && callingRes.ok) {
+        localStorage.removeItem('crm_mobile_bridge_url');
+        window.dispatchEvent(new Event('crm-calling-settings-updated'));
         showToast('Settings saved successfully', 'success');
         refreshSettings();
       } else {
@@ -146,6 +175,69 @@ export default function SettingsPage() {
                 placeholder="e.g. Nagpur, Maharashtra"
               />
               <p className="text-xs text-slate-400">Displayed in Quotation &amp; Invoice PDF headers.</p>
+            </div>
+
+            <div className="md:col-span-2 pt-4 border-t border-slate-100 dark:border-slate-800">
+              <h2 className="text-sm font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider mb-4">
+                Calling &amp; Mobile Bridge Settings
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-2xl">
+                  <div>
+                    <p className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">Enable Mobile Bridge Calling (SIM)</p>
+                    <p className="text-xs text-slate-400 mt-0.5">Show Bind Phone (QR) &amp; SIM Call icon</p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={callingForm.mobile_bridge_enabled === 'Yes'}
+                    onClick={() => setCallingForm(prev => ({ ...prev, mobile_bridge_enabled: prev.mobile_bridge_enabled === 'Yes' ? 'No' : 'Yes' }))}
+                    className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
+                      callingForm.mobile_bridge_enabled === 'Yes' ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-600'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ${
+                        callingForm.mobile_bridge_enabled === 'Yes' ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-2xl">
+                  <div>
+                    <p className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">Enable Virtual Calling (SIP / Telephony)</p>
+                    <p className="text-xs text-slate-400 mt-0.5">Show Virtual Call button &amp; sync SIP</p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={callingForm.virtual_calling_enabled === 'Yes'}
+                    onClick={() => setCallingForm(prev => ({ ...prev, virtual_calling_enabled: prev.virtual_calling_enabled === 'Yes' ? 'No' : 'Yes' }))}
+                    className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
+                      callingForm.virtual_calling_enabled === 'Yes' ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-600'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ${
+                        callingForm.virtual_calling_enabled === 'Yes' ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <div className="space-y-2 md:col-span-2">
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Mobile Bridge Server URL (LAN IP for Phone)</label>
+                  <input
+                    type="text"
+                    value={callingForm.mobile_bridge_url}
+                    onChange={(e) => setCallingForm(prev => ({ ...prev, mobile_bridge_url: e.target.value }))}
+                    className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 rounded-2xl focus:bg-white dark:bg-slate-900 focus:border-blue-500 outline-none transition-all font-bold text-slate-800 dark:text-slate-100"
+                    placeholder="http://192.168.1.46:4000"
+                  />
+                  <p className="text-xs text-slate-400">Used inside the QR code when users bind their mobile phone.</p>
+                </div>
+              </div>
             </div>
           </div>
 

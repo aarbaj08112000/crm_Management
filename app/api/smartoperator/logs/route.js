@@ -75,16 +75,20 @@ export async function GET(request) {
     const processedLogs = logs.map(log => {
       let direction = 'outgoing';
       let display_number = log.to_number;
-      
-      // If the destination number is our Twilio number (or a Twilio client), it's an incoming call
-      const cleanTo = log.to_number ? String(log.to_number).replace(/\D/g, '') : '';
-      const cleanTwilio = twilioNumber.replace(/\D/g, '');
-      
-      if ((cleanTo && cleanTwilio && cleanTo.slice(-10) === cleanTwilio.slice(-10)) || String(log.to_number).startsWith('client:')) {
+
+      const storedDir = String(log.call_direction || '').toUpperCase();
+      if (storedDir === 'INBOUND' || storedDir === 'MISSED') {
         direction = 'incoming';
-        display_number = log.from_number; // The customer's number is the from_number
+      } else {
+        // If the destination number is our Twilio number (or a Twilio client), it's an incoming call
+        const cleanTo = log.to_number ? String(log.to_number).replace(/\D/g, '') : '';
+        const cleanTwilio = twilioNumber.replace(/\D/g, '');
+        if ((cleanTo && cleanTwilio && cleanTo.slice(-10) === cleanTwilio.slice(-10)) || String(log.to_number).startsWith('client:')) {
+          direction = 'incoming';
+          display_number = log.from_number; // The customer's number is the from_number
+        }
       }
-      
+
       return { ...log, direction, display_number };
     });
 

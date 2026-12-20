@@ -38,6 +38,7 @@ import WhatsAppModal from '@/components/WhatsAppModal';
 import WhatsAppRPModal from '@/components/WhatsAppRPModal';
 import EmailThreadModal from '@/components/EmailThreadModal';
 import CallButton from '@/components/calling/CallButton';
+import MobileCallButton from '@/components/calling/MobileCallButton';
 import LeadPreviewDrawer from '@/components/LeadPreviewDrawer';
 import UserDetailsDrawer from '@/components/UserDetailsDrawer';
 
@@ -90,6 +91,7 @@ export default function ListPage() {
   const [showEmailThreadModal, setShowEmailThreadModal] = useState(false);
   const [showWaRPModal, setShowWaRPModal] = useState(false);
   const { showToast, showLoader, companySettings } = useApp();
+  const { virtualCallingEnabled } = useCalling();
   const [openActionId, setOpenActionId] = useState(null);
   const [openStatusId, setOpenStatusId] = useState(null);
   const [viewMode, setViewMode] = useState('cards');
@@ -119,6 +121,11 @@ export default function ListPage() {
   const hasWaRPAccess = currentUser?.permissions && currentUser.permissions.length > 0 
     ? currentUser.permissions.some(p => p.menu_name === 'WhatsApp RP' && p.can_view)
     : (currentUser?.role === 'admin' || currentUser?.role === 'Admin');
+
+  const mobileBridgePerm = currentUser?.permissions?.find(p =>
+    ['Mobile Calling', 'Mobile Bridge', 'SIM Calling'].includes(p.menu_name)
+  );
+  const hasMobileBridgeAccess = mobileBridgePerm ? Boolean(mobileBridgePerm.can_view) : true;
 
   const fetchEnquiries = useCallback(async () => {
     setLoading(true);
@@ -530,13 +537,26 @@ export default function ListPage() {
                                 )}
                                 {item.mobile_number && (
                                   <>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleVonageCall(item.mobile_number, 'LEAD', item.enquiry_id)}
-                                      className="w-full px-3 py-2 text-left flex items-center gap-2 text-[var(--color-blue-600)] hover:bg-blue-50 dark:hover:bg-slate-700"
-                                    >
-                                      <PhoneCall className="w-3.5 h-3.5" /> Call Lead
-                                    </button>
+                                    {virtualCallingEnabled && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleVonageCall(item.mobile_number, 'LEAD', item.enquiry_id)}
+                                        className="w-full px-3 py-2 text-left flex items-center gap-2 text-[var(--color-blue-600)] hover:bg-blue-50 dark:hover:bg-slate-700"
+                                      >
+                                        <PhoneCall className="w-3.5 h-3.5" /> Call Lead
+                                      </button>
+                                    )}
+                                    {hasMobileBridgeAccess && (
+                                      <MobileCallButton
+                                        onClick={() => setOpenActionId(null)}
+                                        number={item.mobile_number}
+                                        sourceType="LEAD"
+                                        sourceId={item.enquiry_id}
+                                        className="w-full px-3 py-2 text-left text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-slate-700"
+                                      >
+                                        Call via Mobile SIM
+                                      </MobileCallButton>
+                                    )}
                                     {hasWaRPAccess && (
                                       <button
                                         type="button"
@@ -617,14 +637,25 @@ export default function ListPage() {
                       <div className="flex items-center gap-1.5">
                         {item.mobile_number && (
                           <>
-                            <button
-                              type="button"
-                              onClick={() => handleVonageCall(item.mobile_number, 'LEAD', item.enquiry_id)}
-                              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[var(--color-blue-600)] hover:bg-blue-50 dark:hover:bg-slate-800 transition"
-                              title="Call"
-                            >
-                              <PhoneCall className="w-3.5 h-3.5" />
-                            </button>
+                            {virtualCallingEnabled && (
+                              <button
+                                type="button"
+                                onClick={() => handleVonageCall(item.mobile_number, 'LEAD', item.enquiry_id)}
+                                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[var(--color-blue-600)] hover:bg-blue-50 dark:hover:bg-slate-800 transition"
+                                title="Call (Virtual)"
+                              >
+                                <PhoneCall className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {hasMobileBridgeAccess && (
+                              <MobileCallButton
+                                number={item.mobile_number}
+                                sourceType="LEAD"
+                                sourceId={item.enquiry_id}
+                                iconOnly
+                                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 transition"
+                              />
+                            )}
                             <button
                               type="button"
                               onClick={() => {
@@ -884,8 +915,19 @@ export default function ListPage() {
                                   sourceId={enquiry.enquiry_id}
                                   className="w-full px-4 py-2.5 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30"
                                 >
-                                  Call Lead
+                                  Call Lead (Virtual)
                                 </CallButton>
+                              )}
+                              {hasMobileBridgeAccess && enquiry.mobile_number && (
+                                <MobileCallButton
+                                  onClick={() => setOpenActionId(null)}
+                                  number={enquiry.mobile_number}
+                                  sourceType="LEAD"
+                                  sourceId={enquiry.enquiry_id}
+                                  className="w-full px-4 py-2.5 text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/30"
+                                >
+                                  Call via Mobile SIM
+                                </MobileCallButton>
                               )}
                               {/* WhatsApp RP button — dynamic permission check */}
                               {hasWaRPAccess && enquiry.mobile_number && (

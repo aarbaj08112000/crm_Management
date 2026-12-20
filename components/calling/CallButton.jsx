@@ -14,7 +14,9 @@ export default function CallButton({
   icon = true,
   onClick
 }) {
-  const { makeCall, sipStatus, callState } = useCalling();
+  const { makeCall, sipStatus, callState, virtualCallingEnabled } = useCalling();
+
+  if (!virtualCallingEnabled) return null;
   
   const handleCall = (e) => {
     e.preventDefault();

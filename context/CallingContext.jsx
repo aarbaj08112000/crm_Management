@@ -18,6 +18,7 @@ export function CallingProvider({ children, user }) {
   const [dialerVisible, setDialerVisible] = useState(false);
   const [dialerMinimized, setDialerMinimized] = useState(false);
   const [currentNumber, setCurrentNumber] = useState('');
+  const [currentCallerName, setCurrentCallerName] = useState('');
   const [callDuration, setCallDuration] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
   
@@ -27,9 +28,190 @@ export function CallingProvider({ children, user }) {
   const ringbackRef = useRef(null); // Web Audio API context for ringback tone
 
   const [callingConfig, setCallingConfig] = useState(null);
+  const [mobileBridgeEnabled, setMobileBridgeEnabled] = useState(false);
+  const [virtualCallingEnabled, setVirtualCallingEnabled] = useState(false);
+
+  const loadCallingSettings = async () => {
+    try {
+      const res = await fetch('/api/settings/calling');
+      const config = await res.json();
+      setCallingConfig(config);
+      setMobileBridgeEnabled(config.mobile_bridge_enabled === 'Yes');
+      setVirtualCallingEnabled(config.virtual_calling_enabled === 'Yes');
+      if (config.mobile_bridge_url && !localStorage.getItem('crm_mobile_bridge_url')) {
+        setMobileBridgeUrlState(config.mobile_bridge_url);
+      }
+      return config;
+    } catch {
+      return null;
+    }
+  };
+
+  useEffect(() => {
+    if (!user) return;
+    loadCallingSettings();
+    const onSettingsUpdated = () => loadCallingSettings();
+    window.addEventListener('crm-calling-settings-updated', onSettingsUpdated);
+    return () => window.removeEventListener('crm-calling-settings-updated', onSettingsUpdated);
+  }, [user]);
+
+  // ── Mobile SIM Bridge State (User-Wise QR Pairing) ──────────────────────
+  const [mobileBridgeUrl, setMobileBridgeUrlState] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('crm_mobile_bridge_url') ||
+        process.env.NEXT_PUBLIC_MOBILE_BRIDGE_URL ||
+        `http://${window.location.hostname}:4000`;
+    }
+    return 'http://192.168.1.46:4000';
+  });
+  const [mobileWsStatus, setMobileWsStatus] = useState('disconnected');
+  const [mobileDevices, setMobileDevices] = useState([]);
+  const [selectedMobileSim, setSelectedMobileSim] = useState(null);
+  const [mobileModalOpen, setMobileModalOpen] = useState(false);
+  const [lastPairedDevice, setLastPairedDevice] = useState(null);
+  const [activeMobileDeviceId, setActiveMobileDeviceId] = useState(null);
+  const [summaryModalData, setSummaryModalData] = useState(null);
+  const mobileWsRef = useRef(null);
+  const lastMobileCallMetaRef = useRef(null);
+
+  const setMobileBridgeUrl = (url) => {
+    const clean = (url || '').trim().replace(/\/+$/, '');
+    setMobileBridgeUrlState(clean);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('crm_mobile_bridge_url', clean);
+    }
+  };
+
+  useEffect(() => {
+    const uid = user?.userId || user?.user_id || user?.id;
+    if (!uid || !mobileBridgeUrl || !mobileBridgeEnabled) {
+      setMobileWsStatus('disconnected');
+      setMobileDevices([]);
+      return;
+    }
+
+    let cancelled = false;
+    let reconnectTimer = null;
+
+    const connectMobileBridge = () => {
+      try {
+        const wsBase = mobileBridgeUrl.replace(/^https:\/\//, 'wss://').replace(/^http:\/\//, 'ws://');
+        const userRole = String(user?.role || '').toLowerCase() === 'admin' ? 'admin' : 'sales';
+        const ws = new WebSocket(`${wsBase}?role=crm&userId=${encodeURIComponent(String(uid))}&userRole=${encodeURIComponent(userRole)}`);
+        mobileWsRef.current = ws;
+
+        ws.onopen = () => {
+          if (!cancelled) setMobileWsStatus('connected');
+        };
+
+        ws.onclose = () => {
+          if (!cancelled) {
+            setMobileWsStatus('disconnected');
+            reconnectTimer = setTimeout(connectMobileBridge, 3000);
+          }
+        };
+
+        ws.onmessage = (event) => {
+          try {
+            const msg = JSON.parse(event.data);
+            if (msg.type === 'DEVICES_UPDATED') {
+              const list = msg.devices || [];
+              setMobileDevices(list);
+              setSelectedMobileSim((prev) => {
+                if (prev && list.some((d) => d.deviceId === prev.deviceId)) return prev;
+                const firstDev = list[0];
+                const firstSim = firstDev?.sims?.[0];
+                return firstDev ? { deviceId: firstDev.deviceId, simId: firstSim?.simId || 'default', simLabel: firstSim?.label || 'Mobile SIM' } : null;
+              });
+            } else if (msg.type === 'DEVICE_PAIRED') {
+              setLastPairedDevice(msg);
+              showToast(`Phone bound: ${msg.deviceName}`, 'success');
+              setMobileModalOpen(false);
+            } else if (msg.type === 'CALL_STATE') {
+              const st = String(msg.state || '').toUpperCase();
+              if (st.startsWith('RINGING')) {
+                setActiveMobileDeviceId(msg.deviceId);
+                const incNum = msg.number || 'Incoming Customer Call';
+                setCurrentNumber(incNum);
+                setCurrentCallerName(msg.contactName || '');
+                setCallState('incoming');
+                setDialerVisible(true);
+                setDialerMinimized(false);
+                if (msg.number) {
+                  fetch(`/api/mobile-bridge/lookup?number=${encodeURIComponent(msg.number)}`)
+                    .then((r) => r.json())
+                    .then((d) => {
+                      if (d.found && d.callerName) {
+                        setCurrentCallerName(d.callerName);
+                      }
+                    })
+                    .catch(() => {});
+                }
+              } else if (st.startsWith('OFFHOOK')) {
+                setActiveMobileDeviceId(msg.deviceId);
+                setCallState('connected');
+                startTimer();
+              } else if (st.startsWith('IDLE')) {
+                setActiveMobileDeviceId((prevActive) => {
+                  if (prevActive) {
+                    const meta = lastMobileCallMetaRef.current || {};
+                    setSummaryModalData({
+                      logId: null,
+                      toNumber: msg.number || meta.toNumber || '',
+                      contactName: msg.contactName || '',
+                      durationSec: 0,
+                      loadingLog: true,
+                    });
+                  }
+                  return null;
+                });
+                setCallState('idle');
+                setCurrentCallerName('');
+                stopTimer();
+                setDialerVisible(false);
+              }
+            } else if (msg.type === 'CALL_LOGGED' && msg.call) {
+              lastMobileCallMetaRef.current = null;
+              setActiveMobileDeviceId(null);
+              setCallState('idle');
+              setCurrentCallerName('');
+              stopTimer();
+              setDialerVisible(false);
+              setSummaryModalData((prev) => {
+                // Update existing loading modal, or open if not opened yet
+                return {
+                  logId: msg.call.crmLogId || null,
+                  toNumber: msg.call.toNumber || prev?.toNumber || '',
+                  contactName: msg.call.contactName || prev?.contactName || '',
+                  durationSec: msg.call.durationSec || 0,
+                  loadingLog: false,
+                };
+              });
+            } else if (msg.type === 'FAILOVER_USED') {
+              showToast(msg.message, 'info');
+            } else if (msg.type === 'ERROR') {
+              showToast(msg.message, 'error');
+            }
+          } catch (_e) {}
+        };
+      } catch (_e) {
+        if (!cancelled) reconnectTimer = setTimeout(connectMobileBridge, 3000);
+      }
+    };
+
+    connectMobileBridge();
+    return () => {
+      cancelled = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (mobileWsRef.current) mobileWsRef.current.close();
+    };
+  }, [user, mobileBridgeUrl, mobileBridgeEnabled]);
   
   useEffect(() => {
-    if (!user || user.calling_enabled === false) return;
+    if (!user || user.calling_enabled === false || !virtualCallingEnabled) {
+      setSipStatus('disabled');
+      return;
+    }
 
     let ua;
     const initSip = async () => {
@@ -181,6 +363,51 @@ export function CallingProvider({ children, user }) {
     sdh._crm_tryPlay = tryPlay;
   };
 
+  const makeMobileCall = (number, sourceType, sourceId) => {
+    if (!user) {
+      showToast('You must be logged in to make a call.', 'error');
+      return;
+    }
+    if (!mobileDevices.length || !mobileWsRef.current || mobileWsRef.current.readyState !== WebSocket.OPEN) {
+      showToast('No bound mobile phone connected. Click "Bind Phone (QR)" in the header.', 'error');
+      return;
+    }
+    const targetSim = selectedMobileSim || {
+      deviceId: mobileDevices[0].deviceId,
+      simId: mobileDevices[0].sims?.[0]?.simId || 'default',
+      simLabel: mobileDevices[0].sims?.[0]?.label || 'Mobile SIM',
+    };
+    let dialNumber = String(number).replace(/\D/g, '');
+    if (dialNumber.length === 12 && dialNumber.startsWith('91')) {
+      dialNumber = dialNumber.slice(2);
+    } else if (dialNumber.length === 11 && dialNumber.startsWith('0')) {
+      dialNumber = dialNumber.slice(1);
+    }
+
+    setDialerVisible(true);
+    setDialerMinimized(false);
+    setCurrentNumber(dialNumber);
+    setIsMuted(false);
+    setCallState('ringing');
+    setActiveMobileDeviceId(targetSim.deviceId);
+    lastMobileCallMetaRef.current = {
+      sourceType: sourceType || 'LEAD',
+      sourceId: sourceId || 0,
+      toNumber: dialNumber,
+    };
+    mobileWsRef.current.send(JSON.stringify({
+      type: 'CALL',
+      deviceId: targetSim.deviceId,
+      simId: targetSim.simId,
+      simLabel: targetSim.simLabel,
+      number: dialNumber,
+      sourceType: sourceType || 'LEAD',
+      sourceId: sourceId || 0,
+      contactName: sourceType ? `${sourceType}${sourceId ? ' #' + sourceId : ''}` : '',
+      autoFailover: true,
+    }));
+  };
+
   const makeCall = async (number, sourceType, sourceId) => {
     if (!user) {
       showToast('You must be logged in to make a call.', 'error');
@@ -268,6 +495,10 @@ export function CallingProvider({ children, user }) {
   };
 
   const hangUp = () => {
+    if (activeMobileDeviceId && mobileWsRef.current && mobileWsRef.current.readyState === WebSocket.OPEN) {
+      mobileWsRef.current.send(JSON.stringify({ type: 'HANGUP', deviceId: activeMobileDeviceId }));
+      setActiveMobileDeviceId(null);
+    }
     if (activeCall) {
       if (activeCall.state === SessionState.Established) {
         activeCall.bye().catch(e => console.error("Hangup error:", e));
@@ -283,14 +514,30 @@ export function CallingProvider({ children, user }) {
   };
 
   const acceptCall = () => {
-    // Implement inbound answer logic for SIP if needed
+    if (activeMobileDeviceId && mobileWsRef.current && mobileWsRef.current.readyState === WebSocket.OPEN) {
+      mobileWsRef.current.send(JSON.stringify({ type: 'ANSWER', deviceId: activeMobileDeviceId }));
+      setCallState('connected');
+      startTimer();
+    }
   };
 
   const rejectCall = () => {
-    // Implement inbound reject logic for SIP if needed
+    if (activeMobileDeviceId && mobileWsRef.current && mobileWsRef.current.readyState === WebSocket.OPEN) {
+      mobileWsRef.current.send(JSON.stringify({ type: 'HANGUP', deviceId: activeMobileDeviceId }));
+      setActiveMobileDeviceId(null);
+    }
+    setCallState('idle');
+    stopTimer();
+    setDialerVisible(false);
   };
 
   const toggleMute = () => {
+    if (activeMobileDeviceId && mobileWsRef.current && mobileWsRef.current.readyState === WebSocket.OPEN) {
+      const nextMuted = !isMuted;
+      mobileWsRef.current.send(JSON.stringify({ type: 'MUTE', deviceId: activeMobileDeviceId, muted: nextMuted }));
+      setIsMuted(nextMuted);
+      return;
+    }
     if (activeCall) {
       const pc = activeCall.sessionDescriptionHandler.peerConnection;
       if (pc) {
@@ -333,9 +580,24 @@ export function CallingProvider({ children, user }) {
       dialerVisible,
       dialerMinimized,
       currentNumber,
+      currentCallerName,
       callDuration: formatTime(callDuration),
       isMuted,
       sipStatus,
+      mobileBridgeUrl,
+      setMobileBridgeUrl,
+      mobileWsStatus,
+      mobileDevices,
+      selectedMobileSim,
+      setSelectedMobileSim,
+      mobileModalOpen,
+      setMobileModalOpen,
+      lastPairedDevice,
+      makeMobileCall,
+      mobileBridgeEnabled,
+      virtualCallingEnabled,
+      summaryModalData,
+      setSummaryModalData,
       setDialerVisible,
       setDialerMinimized,
       setCurrentNumber,
