@@ -275,7 +275,7 @@ function buildHtmlEmail({ reportDate, companyName, summaryRows, totals }) {
     <div style="max-width:900px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;">
       <div style="background:linear-gradient(135deg,#1e1b4b,#4f46e5);padding:24px 28px;color:#ffffff;">
         <div style="font-size:12px;text-transform:uppercase;letter-spacing:1.2px;opacity:0.85;font-weight:700;">${companyName}</div>
-        <h1 style="margin:6px 0 4px;font-size:22px;font-weight:700;">Daily Sales Person Work Report</h1>
+        <h1 style="margin:6px 0 4px;font-size:22px;font-weight:700;">Daily Sales Work Report</h1>
         <div style="font-size:13px;opacity:0.9;">Report Date: <strong>${reportDate}</strong></div>
       </div>
 
@@ -341,44 +341,23 @@ function getLocalDateStr(d = new Date()) {
   }).format(d);
 }
 
-function getISTTimeHHMM(d = new Date()) {
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Kolkata',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(d);
-}
-
 export async function POST(req) {
   try {
     const { searchParams } = new URL(req.url);
     const body = await req.json().catch(() => ({}));
-    const isCron = searchParams.get('cron') === '1';
     const reportDate = body?.date || searchParams.get('date') || getLocalDateStr();
 
-    // 0. Check Company Settings (daily_report_enabled & daily_report_time)
+    // 0. Check Company Settings (daily_report_enabled)
     let reportEnabled = 'Yes';
-    let reportTime = '20:00';
     try {
       const [cfgRows] = await pool.query(
-        "SELECT name, value FROM config_setting WHERE name IN ('daily_report_enabled', 'daily_report_time')"
+        "SELECT value FROM config_setting WHERE name = 'daily_report_enabled' LIMIT 1"
       );
-      cfgRows.forEach((r) => {
-        if (r.name === 'daily_report_enabled' && r.value) reportEnabled = r.value;
-        if (r.name === 'daily_report_time' && r.value) reportTime = r.value;
-      });
+      if (cfgRows?.[0]?.value) reportEnabled = cfgRows[0].value;
     } catch {}
 
     if (reportEnabled === 'No') {
       return NextResponse.json({ message: 'Daily Report Email is disabled in Company Settings.' });
-    }
-
-    if (isCron) {
-      const currentHHMM = getISTTimeHHMM();
-      if (currentHHMM !== reportTime) {
-        return NextResponse.json({ skipped: true, reason: `Scheduled for ${reportTime} IST, current ${currentHHMM} IST` });
-      }
     }
 
     // 1. Find recipients with daily_report_enabled = 1
@@ -390,8 +369,8 @@ export async function POST(req) {
       return NextResponse.json({ message: 'No active users have Daily Report Email enabled.' });
     }
 
-    // 2. Company settings
-    let companyName = process.env.NEXT_PUBLIC_SYSTEM_NAME || 'Code Crafter CRM';
+    // 2. System / Project Name (matches email routes & login branding)
+    let companyName = process.env.NEXT_PUBLIC_SYSTEM_NAME || 'Enquiry System';
     try {
       const [cfg] = await pool.query("SELECT value FROM config_setting WHERE name = 'company_name' LIMIT 1");
       if (cfg?.[0]?.value) companyName = cfg[0].value;

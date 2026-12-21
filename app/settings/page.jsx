@@ -18,8 +18,7 @@ export default function SettingsPage() {
     mobile_bridge_enabled: 'No',
     mobile_bridge_url: 'http://192.168.1.46:4000',
     virtual_calling_enabled: 'No',
-    daily_report_enabled: 'Yes',
-    daily_report_time: '20:00'
+    daily_report_enabled: 'Yes'
   });
 
   useEffect(() => {
@@ -31,8 +30,7 @@ export default function SettingsPage() {
             mobile_bridge_enabled: d.mobile_bridge_enabled || 'No',
             mobile_bridge_url: d.mobile_bridge_url || `http://${window.location.hostname}:4000`,
             virtual_calling_enabled: d.virtual_calling_enabled || 'No',
-            daily_report_enabled: d.daily_report_enabled || 'Yes',
-            daily_report_time: d.daily_report_time || '20:00'
+            daily_report_enabled: d.daily_report_enabled || 'Yes'
           });
         }
       })
@@ -263,17 +261,6 @@ export default function SettingsPage() {
                       }`}
                     />
                   </button>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Daily Report Send Time</label>
-                  <input
-                    type="time"
-                    value={callingForm.daily_report_time}
-                    onChange={(e) => setCallingForm(prev => ({ ...prev, daily_report_time: e.target.value }))}
-                    disabled={callingForm.daily_report_enabled !== 'Yes'}
-                    className="w-full px-5 py-3.5 bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-2xl focus:bg-white dark:bg-slate-900 focus:border-blue-500 outline-none transition-all font-bold text-slate-800 dark:text-slate-100 disabled:opacity-50"
-                  />
                 </div>
               </div>
             </div>
