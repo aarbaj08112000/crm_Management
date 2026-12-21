@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
-import { X, Smartphone, QrCode, RefreshCw, CheckCircle2, Unlink } from 'lucide-react';
+import { X, Smartphone, QrCode, RefreshCw, CheckCircle2, Unlink, PhoneForwarded } from 'lucide-react';
 import { useCalling } from '@/context/CallingContext';
 import { useApp } from '@/context/AppContext';
 
@@ -14,6 +14,8 @@ export default function MobileBridgeModal() {
     mobileBridgeUrl,
     mobileWsStatus,
     mobileDevices,
+    poolDevices,
+    setDeviceDivertConfig,
     selectedMobileSim,
     setSelectedMobileSim,
   } = useCalling();
@@ -23,8 +25,13 @@ export default function MobileBridgeModal() {
   const [loadingQr, setLoadingQr] = useState(false);
   const [qrError, setQrError] = useState('');
   const [unbinding, setUnbinding] = useState(false);
+  const [customDivertNum, setCustomDivertNum] = useState('');
+  const [selectedTargetDeviceId, setSelectedTargetDeviceId] = useState('');
 
   const hasBoundPhone = mobileDevices && mobileDevices.length > 0;
+  const boundDevice = hasBoundPhone ? mobileDevices[0] : null;
+  const divertMode = boundDevice?.divertConfig?.mode || 'SMART_BUSY';
+  const otherPoolDevices = (poolDevices || []).filter((d) => d.deviceId !== boundDevice?.deviceId && d.phoneNumber);
 
   const generateQr = async (targetUrl = mobileBridgeUrl) => {
     const uid = user?.userId || user?.user_id || user?.id;
@@ -175,6 +182,113 @@ export default function MobileBridgeModal() {
                 <Unlink className="w-3.5 h-3.5" />
                 {unbinding ? 'Unbinding...' : 'Unbind Phone'}
               </button>
+
+              {boundDevice && (
+                <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                      <PhoneForwarded className="w-3.5 h-3.5 text-indigo-500" />
+                      Smart Call Diversion
+                    </span>
+                    <span className="text-[11px] text-slate-500">
+                      {otherPoolDevices.length} other phone{otherPoolDevices.length === 1 ? '' : 's'} online
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {[
+                      { id: 'SMART_BUSY', label: 'Auto (Busy)' },
+                      { id: 'DIRECT', label: 'Direct All' },
+                      { id: 'OFF', label: 'Off' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setDeviceDivertConfig(boundDevice.deviceId, {
+                            mode: opt.id,
+                            directTargetDeviceId: selectedTargetDeviceId || boundDevice.divertConfig?.directTargetDeviceId || '',
+                            directTargetNumber: customDivertNum || boundDevice.divertConfig?.directTargetNumber || '',
+                          });
+                        }}
+                        className={`px-2 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition ${
+                          divertMode === opt.id
+                            ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300'
+                            : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {divertMode === 'DIRECT' && (
+                    <div className="space-y-2 bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                      <select
+                        value={selectedTargetDeviceId || boundDevice.divertConfig?.directTargetDeviceId || ''}
+                        onChange={(e) => {
+                          const tid = e.target.value;
+                          setSelectedTargetDeviceId(tid);
+                          setDeviceDivertConfig(boundDevice.deviceId, {
+                            mode: 'DIRECT',
+                            directTargetDeviceId: tid,
+                            directTargetNumber: customDivertNum,
+                          });
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-700 dark:text-slate-200"
+                      >
+                        <option value="">-- Select Connected Phone or Enter Number --</option>
+                        {otherPoolDevices.map((d) => (
+                          <option key={d.deviceId} value={d.deviceId}>
+                            {d.deviceName} ({d.phoneNumber}) [{d.callState}]
+                          </option>
+                        ))}
+                      </select>
+                      <div className="flex gap-1.5">
+                        <input
+                          type="text"
+                          value={customDivertNum}
+                          onChange={(e) => setCustomDivertNum(e.target.value)}
+                          placeholder="Or 10-digit number..."
+                          className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDeviceDivertConfig(boundDevice.deviceId, {
+                              mode: 'DIRECT',
+                              directTargetDeviceId: selectedTargetDeviceId,
+                              directTargetNumber: customDivertNum,
+                            })
+                          }
+                          className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold cursor-pointer hover:bg-indigo-700"
+                        >
+                          Apply
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {boundDevice.activeForward ? (
+                    <div className="text-[11px] px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300">
+                      Active: <strong>{boundDevice.activeForward.forwardType}</strong> →{' '}
+                      {boundDevice.activeForward.targetLabel} ({boundDevice.activeForward.targetNumber})
+                    </div>
+                  ) : (
+                    <div className="text-[11px] text-slate-500">
+                      {divertMode === 'SMART_BUSY'
+                        ? 'Waiting for another idle bridged phone to auto-divert when busy.'
+                        : 'Call diversion is off.'}
+                    </div>
+                  )}
+
+                  {boundDevice.forwardStatus && (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Carrier: {boundDevice.forwardStatus}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>

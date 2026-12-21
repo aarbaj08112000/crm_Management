@@ -66,6 +66,7 @@ export function CallingProvider({ children, user }) {
   });
   const [mobileWsStatus, setMobileWsStatus] = useState('disconnected');
   const [mobileDevices, setMobileDevices] = useState([]);
+  const [poolDevices, setPoolDevices] = useState([]);
   const [selectedMobileSim, setSelectedMobileSim] = useState(null);
   const [mobileModalOpen, setMobileModalOpen] = useState(false);
   const [lastPairedDevice, setLastPairedDevice] = useState(null);
@@ -117,6 +118,9 @@ export function CallingProvider({ children, user }) {
             if (msg.type === 'DEVICES_UPDATED') {
               const list = msg.devices || [];
               setMobileDevices(list);
+              if (Array.isArray(msg.pool)) {
+                setPoolDevices(msg.pool);
+              }
               setSelectedMobileSim((prev) => {
                 if (prev && list.some((d) => d.deviceId === prev.deviceId)) return prev;
                 const firstDev = list[0];
@@ -566,6 +570,20 @@ export function CallingProvider({ children, user }) {
     }
   };
   
+  const setDeviceDivertConfig = (deviceId, config) => {
+    if (!mobileWsRef.current || mobileWsRef.current.readyState !== WebSocket.OPEN) {
+      showToast('Mobile Bridge is not connected', 'error');
+      return;
+    }
+    mobileWsRef.current.send(
+      JSON.stringify({
+        type: 'SET_DIVERT_CONFIG',
+        deviceId,
+        ...config,
+      })
+    );
+  };
+
   const formatTime = (seconds) => {
     const m = Math.floor(seconds / 60).toString().padStart(2, '0');
     const s = (seconds % 60).toString().padStart(2, '0');
@@ -588,6 +606,8 @@ export function CallingProvider({ children, user }) {
       setMobileBridgeUrl,
       mobileWsStatus,
       mobileDevices,
+      poolDevices,
+      setDeviceDivertConfig,
       selectedMobileSim,
       setSelectedMobileSim,
       mobileModalOpen,

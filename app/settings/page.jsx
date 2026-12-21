@@ -17,7 +17,9 @@ export default function SettingsPage() {
   const [callingForm, setCallingForm] = useState({
     mobile_bridge_enabled: 'No',
     mobile_bridge_url: 'http://192.168.1.46:4000',
-    virtual_calling_enabled: 'No'
+    virtual_calling_enabled: 'No',
+    daily_report_enabled: 'Yes',
+    daily_report_time: '20:00'
   });
 
   useEffect(() => {
@@ -28,7 +30,9 @@ export default function SettingsPage() {
           setCallingForm({
             mobile_bridge_enabled: d.mobile_bridge_enabled || 'No',
             mobile_bridge_url: d.mobile_bridge_url || `http://${window.location.hostname}:4000`,
-            virtual_calling_enabled: d.virtual_calling_enabled || 'No'
+            virtual_calling_enabled: d.virtual_calling_enabled || 'No',
+            daily_report_enabled: d.daily_report_enabled || 'Yes',
+            daily_report_time: d.daily_report_time || '20:00'
           });
         }
       })
@@ -236,6 +240,40 @@ export default function SettingsPage() {
                     placeholder="http://192.168.1.46:4000"
                   />
                   <p className="text-xs text-slate-400">Used inside the QR code when users bind their mobile phone.</p>
+                </div>
+
+                {/* Daily Sales Work Report Email Settings */}
+                <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-2xl">
+                  <div>
+                    <p className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">Enable Daily Report Email</p>
+                    <p className="text-xs text-slate-400 mt-0.5">Send daily salesperson summary &amp; Excel report</p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={callingForm.daily_report_enabled === 'Yes'}
+                    onClick={() => setCallingForm(prev => ({ ...prev, daily_report_enabled: prev.daily_report_enabled === 'Yes' ? 'No' : 'Yes' }))}
+                    className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
+                      callingForm.daily_report_enabled === 'Yes' ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-600'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ${
+                        callingForm.daily_report_enabled === 'Yes' ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Daily Report Send Time</label>
+                  <input
+                    type="time"
+                    value={callingForm.daily_report_time}
+                    onChange={(e) => setCallingForm(prev => ({ ...prev, daily_report_time: e.target.value }))}
+                    disabled={callingForm.daily_report_enabled !== 'Yes'}
+                    className="w-full px-5 py-3.5 bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-2xl focus:bg-white dark:bg-slate-900 focus:border-blue-500 outline-none transition-all font-bold text-slate-800 dark:text-slate-100 disabled:opacity-50"
+                  />
                 </div>
               </div>
             </div>

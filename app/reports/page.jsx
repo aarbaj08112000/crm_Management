@@ -54,6 +54,8 @@ export default function ReportsPage() {
     calls: true,
   });
   const [trendMode, setTrendMode] = useState('curve');
+  const [sendingReport, setSendingReport] = useState(false);
+  const [reportNotice, setReportNotice] = useState('');
 
   const toggleSeries = (key) => {
     setVisibleSeries((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -231,6 +233,32 @@ export default function ReportsPage() {
           </button>
 
           <button
+            onClick={async () => {
+              setSendingReport(true);
+              setReportNotice('');
+              try {
+                const res = await fetch('/api/cron/send-daily-report', { method: 'POST' });
+                const json = await res.json();
+                if (!res.ok) throw new Error(json.error || 'Failed to send daily report');
+                setReportNotice(
+                  json.sentTo?.length
+                    ? `Daily report sent to: ${json.sentTo.join(', ')}`
+                    : json.message || 'Done'
+                );
+              } catch (err) {
+                setReportNotice(`Error: ${err.message}`);
+              } finally {
+                setSendingReport(false);
+              }
+            }}
+            disabled={sendingReport}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-50 shadow-sm cursor-pointer"
+          >
+            <Mail className="w-3.5 h-3.5" />
+            {sendingReport ? 'Sending...' : 'Send Daily Report'}
+          </button>
+
+          <button
             onClick={exportExcel}
             disabled={!agentList.length}
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50 shadow-sm cursor-pointer"
@@ -240,6 +268,12 @@ export default function ReportsPage() {
           </button>
         </div>
       </div>
+
+      {reportNotice && (
+        <div className={`p-3.5 rounded-xl border text-xs font-medium ${reportNotice.startsWith('Error:') ? 'bg-rose-50 border-rose-200 text-rose-700' : 'bg-emerald-50 border-emerald-200 text-emerald-700'}`}>
+          {reportNotice}
+        </div>
+      )}
 
       {error && (
         <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">

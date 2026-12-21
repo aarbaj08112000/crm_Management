@@ -13,7 +13,9 @@ export async function GET() {
       'calling_sip_password',
       'mobile_bridge_enabled',
       'mobile_bridge_url',
-      'virtual_calling_enabled'
+      'virtual_calling_enabled',
+      'daily_report_enabled',
+      'daily_report_time'
     ];
 
     const [rows] = await pool.query(
@@ -36,7 +38,9 @@ export async function GET() {
       calling_sip_password: config.calling_sip_password || 'dpQLCZxL',
       mobile_bridge_enabled: config.mobile_bridge_enabled || 'No',
       mobile_bridge_url: config.mobile_bridge_url || '',
-      virtual_calling_enabled: config.virtual_calling_enabled || 'No'
+      virtual_calling_enabled: config.virtual_calling_enabled || 'No',
+      daily_report_enabled: config.daily_report_enabled || 'Yes',
+      daily_report_time: config.daily_report_time || '20:00'
     };
 
     return NextResponse.json(finalConfig);
@@ -52,7 +56,9 @@ export async function PUT(request) {
     const updates = {
       mobile_bridge_enabled: body.mobile_bridge_enabled === 'No' ? 'No' : 'Yes',
       mobile_bridge_url: (body.mobile_bridge_url || '').trim().replace(/\/+$/, ''),
-      virtual_calling_enabled: body.virtual_calling_enabled === 'No' ? 'No' : 'Yes'
+      virtual_calling_enabled: body.virtual_calling_enabled === 'No' ? 'No' : 'Yes',
+      daily_report_enabled: body.daily_report_enabled === 'No' ? 'No' : 'Yes',
+      daily_report_time: /^\d{2}:\d{2}$/.test(body.daily_report_time || '') ? body.daily_report_time : '20:00'
     };
 
     for (const [name, value] of Object.entries(updates)) {

@@ -538,6 +538,7 @@ export default function UsersPage() {
           setEditingUser(null);
         }}
         user={editingUser}
+        onSaved={fetchUsers}
         onSuccess={fetchUsers}
       />
 

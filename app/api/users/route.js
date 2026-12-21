@@ -4,7 +4,7 @@ import { logActivity } from '@/lib/activity';
 
 export async function GET() {
   try {
-    const [rows] = await pool.query('SELECT user_id, user_name as name, email, mobile, role, status, image, is_synced, sip_username, sip_password, calling_enabled FROM user_master');
+    const [rows] = await pool.query('SELECT user_id, user_name as name, email, mobile, role, status, image, is_synced, sip_username, sip_password, calling_enabled, daily_report_enabled FROM user_master');
     return NextResponse.json({ users: rows });
   } catch (err) {
     console.error('Fetch users error:', err);
@@ -15,7 +15,7 @@ export async function GET() {
 export async function POST(req) {
   try {
     const body = await req.json();
-    const { name, email, mobile, password, role, image, status, sip_username, sip_password, calling_enabled } = body;
+    const { name, email, mobile, password, role, image, status, sip_username, sip_password, calling_enabled, daily_report_enabled } = body;
     let roleId = null;
     if (role) {
       const [roles] = await pool.query('SELECT id FROM roles WHERE LOWER(name) = LOWER(?)', [role]);
@@ -25,8 +25,8 @@ export async function POST(req) {
     }
 
     const [result] = await pool.query(
-      'INSERT INTO user_master (user_name, email, mobile, password, role, role_id, status, image, sip_username, sip_password, calling_enabled) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [name, email, mobile, password, role || 'user', roleId, status !== undefined ? status : 1, image || null, sip_username || null, sip_password || null, calling_enabled ? 1 : 0]
+      'INSERT INTO user_master (user_name, email, mobile, password, role, role_id, status, image, sip_username, sip_password, calling_enabled, daily_report_enabled) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [name, email, mobile, password, role || 'user', roleId, status !== undefined ? status : 1, image || null, sip_username || null, sip_password || null, calling_enabled ? 1 : 0, daily_report_enabled ? 1 : 0]
     );
 
     await logActivity({

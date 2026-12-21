@@ -1,3 +1,5 @@
+process.env.TZ = process.env.TZ || 'Asia/Kolkata';
+
 const { createServer } = require('http');
 const { parse } = require('url');
 const next = require('next');
@@ -131,6 +133,24 @@ app.prepare().then(() => {
             }
           } catch (error) {
             console.error('[Cron] Error during send scheduled emails:', error);
+          }
+        });
+      }
+
+      const dailyReportEnabled = (process.env.ENABLE_DAILY_REPORT_EMAIL || 'true').toLowerCase() !== 'false';
+      if (dailyReportEnabled) {
+        console.log('> [Cron] Daily sales work report checker ENABLED (reads Company Settings time & toggle).');
+        cron.schedule('* * * * *', async () => {
+          try {
+            const response = await fetch(`${baseUrl}/api/cron/send-daily-report?cron=1`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+            });
+            if (!response.ok) {
+              console.error('[Cron] Daily report failed with status:', response.status);
+            }
+          } catch (error) {
+            console.error('[Cron] Error during daily sales work report:', error);
           }
         });
       }

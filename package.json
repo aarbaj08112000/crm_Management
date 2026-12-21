@@ -24,6 +24,7 @@
     "date-fns": "^4.4.0",
     "dotenv": "^18.0.5",
     "emoji-picker-react": "^4.19.1",
+    "exceljs": "^4.4.0",
     "express": "^5.2.1",
     "google-auth-library": "^10.9.1",
     "html-to-image": "^1.11.13",

@@ -22,7 +22,8 @@ export default function UserFormDrawer({ isOpen, onClose, user, onSaved }) {
     emailVerified: false,
     sip_username: '',
     sip_password: '',
-    calling_enabled: false
+    calling_enabled: false,
+    daily_report_enabled: false
   });
   
   const [preview, setPreview] = useState(null);
@@ -41,12 +42,13 @@ export default function UserFormDrawer({ isOpen, onClose, user, onSaved }) {
         emailVerified: true,
         sip_username: user.sip_username || '',
         sip_password: user.sip_password || '',
-        calling_enabled: user.calling_enabled === 1 || user.calling_enabled === true
+        calling_enabled: user.calling_enabled === 1 || user.calling_enabled === true,
+        daily_report_enabled: user.daily_report_enabled === 1 || user.daily_report_enabled === true
       });
       setPreview(user.image || null);
     } else {
       setFormData({
-        name: '', email: '', username: '', mobile: '', password: '', role: 'user', status: 1, image: '', emailVerified: false, sip_username: '', sip_password: '', calling_enabled: false
+        name: '', email: '', username: '', mobile: '', password: '', role: 'user', status: 1, image: '', emailVerified: false, sip_username: '', sip_password: '', calling_enabled: false, daily_report_enabled: false
       });
       setPreview(null);
     }
@@ -82,8 +84,8 @@ export default function UserFormDrawer({ isOpen, onClose, user, onSaved }) {
         });
         if (res.ok) {
           showToast('User updated successfully!', 'success');
-          onSaved();
-          onClose();
+          if (typeof onSaved === 'function') onSaved();
+          if (typeof onClose === 'function') onClose();
         } else {
           showToast('Failed to update user', 'error');
         }
@@ -96,8 +98,8 @@ export default function UserFormDrawer({ isOpen, onClose, user, onSaved }) {
         });
         if (res.ok) {
           showToast('User created successfully!', 'success');
-          onSaved();
-          onClose();
+          if (typeof onSaved === 'function') onSaved();
+          if (typeof onClose === 'function') onClose();
         } else {
           showToast('Failed to create user', 'error');
         }
@@ -242,6 +244,19 @@ export default function UserFormDrawer({ isOpen, onClose, user, onSaved }) {
                   onClick={() => setFormData(prev => ({...prev, calling_enabled: !prev.calling_enabled}))}
                 >
                   <div className={cn("bg-white dark:bg-slate-900 w-4 h-4 rounded-full shadow-sm transform transition-transform", formData.calling_enabled ? "translate-x-4" : "translate-x-0")} />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-2">
+                <div>
+                  <label className="text-sm font-semibold text-slate-700 dark:text-slate-200 block">Enable Daily Report Email</label>
+                  <span className="text-[11px] text-slate-400">Receive daily sales work summary &amp; Excel report</span>
+                </div>
+                <div 
+                  className={cn("w-10 h-6 rounded-full cursor-pointer flex items-center p-1 transition-colors shrink-0", formData.daily_report_enabled ? "bg-emerald-500" : "bg-slate-300")}
+                  onClick={() => setFormData(prev => ({...prev, daily_report_enabled: !prev.daily_report_enabled}))}
+                >
+                  <div className={cn("bg-white dark:bg-slate-900 w-4 h-4 rounded-full shadow-sm transform transition-transform", formData.daily_report_enabled ? "translate-x-4" : "translate-x-0")} />
                 </div>
               </div>
 
