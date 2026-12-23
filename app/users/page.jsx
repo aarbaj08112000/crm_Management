@@ -51,7 +51,11 @@ export default function UsersPage() {
   const [isDetailsDrawerOpen, setIsDetailsDrawerOpen] = useState(false);
   const [viewingUserId, setViewingUserId] = useState(null);
 
-  const { showLoader, showToast } = useApp();
+  const { showLoader, showToast, user: currentUser, permissions } = useApp();
+  const isAdmin = String(currentUser?.role || '').toLowerCase() === 'admin';
+  const userPerm = permissions?.find((p) => p.menu_path === '/users' || p.menu_name === 'Users');
+  const canAddUsers = isAdmin || (permissions?.length > 0 ? Boolean(userPerm?.can_add) : false);
+  const canUpdateUsers = isAdmin || (permissions?.length > 0 ? Boolean(userPerm?.can_update) : false);
 
   useEffect(() => {
     const handleClickOutside = () => setActiveDropdown(null);
@@ -152,16 +156,18 @@ export default function UsersPage() {
           </p>
         </div>
 
-        <button
-          onClick={() => {
-            setEditingUser(null);
-            setIsDrawerOpen(true);
-          }}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--color-blue-600)] hover:opacity-90 text-white text-xs font-semibold shadow-sm transition cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          Add User
-        </button>
+        {canAddUsers && (
+          <button
+            onClick={() => {
+              setEditingUser(null);
+              setIsDrawerOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--color-blue-600)] hover:opacity-90 text-white text-xs font-semibold shadow-sm transition cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            Add User
+          </button>
+        )}
       </div>
 
       {/* 4 KPI Cards */}
@@ -341,60 +347,62 @@ export default function UsersPage() {
                         {isActive ? 'ACTIVE' : 'INACTIVE'}
                       </span>
 
-                      <div className="relative">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setActiveDropdown(activeDropdown === u.user_id ? null : u.user_id);
-                          }}
-                          className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"
-                        >
-                          <MoreVertical className="w-4 h-4" />
-                        </button>
-
-                        {activeDropdown === u.user_id && (
-                          <div
-                            onClick={(e) => e.stopPropagation()}
-                            className="absolute right-0 mt-1 w-44 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 py-1 z-20 text-xs"
+                      {canUpdateUsers && (
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveDropdown(activeDropdown === u.user_id ? null : u.user_id);
+                            }}
+                            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"
                           >
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingUser(u);
-                                setIsPasswordModalOpen(false);
-                                setIsDrawerOpen(true);
-                                setActiveDropdown(null);
-                              }}
-                              className="w-full px-3 py-2 text-left flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700"
+                            <MoreVertical className="w-4 h-4" />
+                          </button>
+
+                          {activeDropdown === u.user_id && (
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              className="absolute right-0 mt-1 w-44 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 py-1 z-20 text-xs"
                             >
-                              <UserPen className="w-3.5 h-3.5" /> Edit User
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingUser(u);
-                                setIsDrawerOpen(false);
-                                setIsPasswordModalOpen(true);
-                                setActiveDropdown(null);
-                              }}
-                              className="w-full px-3 py-2 text-left flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700"
-                            >
-                              <KeyRound className="w-3.5 h-3.5" /> Change Password
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                handleSyncUser(u.user_id);
-                                setActiveDropdown(null);
-                              }}
-                              className="w-full px-3 py-2 text-left flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700"
-                            >
-                              <RefreshCw className="w-3.5 h-3.5" /> Sync Telephony
-                            </button>
-                          </div>
-                        )}
-                      </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingUser(u);
+                                  setIsPasswordModalOpen(false);
+                                  setIsDrawerOpen(true);
+                                  setActiveDropdown(null);
+                                }}
+                                className="w-full px-3 py-2 text-left flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700"
+                              >
+                                <UserPen className="w-3.5 h-3.5" /> Edit User
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingUser(u);
+                                  setIsDrawerOpen(false);
+                                  setIsPasswordModalOpen(true);
+                                  setActiveDropdown(null);
+                                }}
+                                className="w-full px-3 py-2 text-left flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700"
+                              >
+                                <KeyRound className="w-3.5 h-3.5" /> Change Password
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  handleSyncUser(u.user_id);
+                                  setActiveDropdown(null);
+                                }}
+                                className="w-full px-3 py-2 text-left flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700"
+                              >
+                                <RefreshCw className="w-3.5 h-3.5" /> Sync Telephony
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -455,7 +463,7 @@ export default function UsersPage() {
                   <th className="px-4 py-3">Email</th>
                   <th className="px-4 py-3">Phone</th>
                   <th className="px-4 py-3">Status</th>
-                  <th className="px-5 py-3 text-right">Action</th>
+                  {canUpdateUsers && <th className="px-5 py-3 text-right">Action</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -479,42 +487,44 @@ export default function UsersPage() {
                           {isActive ? 'ACTIVE' : 'INACTIVE'}
                         </span>
                       </td>
-                      <td className="px-5 py-3 text-right">
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingUser(u);
-                              setIsPasswordModalOpen(false);
-                              setIsDrawerOpen(true);
-                            }}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-[var(--color-blue-600)] hover:bg-blue-50 dark:hover:bg-slate-800 transition"
-                            title="Edit User"
-                          >
-                            <UserPen className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingUser(u);
-                              setIsDrawerOpen(false);
-                              setIsPasswordModalOpen(true);
-                            }}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-slate-800 transition"
-                            title="Change Password"
-                          >
-                            <KeyRound className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleSyncUser(u.user_id)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-800 transition"
-                            title="Sync Telephony"
-                          >
-                            <RefreshCw className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
+                      {canUpdateUsers && (
+                        <td className="px-5 py-3 text-right">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingUser(u);
+                                setIsPasswordModalOpen(false);
+                                setIsDrawerOpen(true);
+                              }}
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-[var(--color-blue-600)] hover:bg-blue-50 dark:hover:bg-slate-800 transition"
+                              title="Edit User"
+                            >
+                              <UserPen className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingUser(u);
+                                setIsDrawerOpen(false);
+                                setIsPasswordModalOpen(true);
+                              }}
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-slate-800 transition"
+                              title="Change Password"
+                            >
+                              <KeyRound className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSyncUser(u.user_id)}
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-800 transition"
+                              title="Sync Telephony"
+                            >
+                              <RefreshCw className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

@@ -12,7 +12,6 @@ import {
   Target,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import * as XLSX from 'xlsx';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -54,8 +53,6 @@ export default function ReportsPage() {
     calls: true,
   });
   const [trendMode, setTrendMode] = useState('curve');
-  const [sendingReport, setSendingReport] = useState(false);
-  const [reportNotice, setReportNotice] = useState('');
 
   const toggleSeries = (key) => {
     setVisibleSeries((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -87,36 +84,12 @@ export default function ReportsPage() {
   }, [fetchReports]);
 
   const exportExcel = () => {
-    if (!data?.agentPerformance?.length) return;
-    const rows = data.agentPerformance.map((a) => {
-      const assigned = Number(a.assigned_leads || 0);
-      const won = Number(a.won_leads || 0);
-      const conv = assigned > 0 ? Number(((won / assigned) * 100).toFixed(1)) : 0;
-      return {
-        Agent: a.name || '',
-        Role: a.role || '',
-        'Assigned Leads': assigned,
-        'Won Leads': won,
-        'Conversion %': conv,
-        'Calls Made': Number(a.calls_made || 0),
-        'Avg Call (sec)': Number(a.avg_call_sec || 0),
-        'Emails Sent': Number(a.emails_sent || 0),
-      };
-    });
-    const ws = XLSX.utils.json_to_sheet(rows);
-    ws['!cols'] = [
-      { wch: 24 },
-      { wch: 14 },
-      { wch: 16 },
-      { wch: 14 },
-      { wch: 15 },
-      { wch: 13 },
-      { wch: 16 },
-      { wch: 14 },
-    ];
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Team Report');
-    XLSX.writeFile(wb, `crm-team-report-${range}.xlsx`);
+    const params = new URLSearchParams({ range });
+    if (range === 'custom' && fromDate && toDate) {
+      params.set('from', fromDate);
+      params.set('to', toDate);
+    }
+    window.location.href = `/api/reports/export?${params.toString()}`;
   };
 
   const kpis = data?.kpis || {};
@@ -233,32 +206,6 @@ export default function ReportsPage() {
           </button>
 
           <button
-            onClick={async () => {
-              setSendingReport(true);
-              setReportNotice('');
-              try {
-                const res = await fetch('/api/cron/send-daily-report', { method: 'POST' });
-                const json = await res.json();
-                if (!res.ok) throw new Error(json.error || 'Failed to send daily report');
-                setReportNotice(
-                  json.sentTo?.length
-                    ? `Daily report sent to: ${json.sentTo.join(', ')}`
-                    : json.message || 'Done'
-                );
-              } catch (err) {
-                setReportNotice(`Error: ${err.message}`);
-              } finally {
-                setSendingReport(false);
-              }
-            }}
-            disabled={sendingReport}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-50 shadow-sm cursor-pointer"
-          >
-            <Mail className="w-3.5 h-3.5" />
-            {sendingReport ? 'Sending...' : 'Send Daily Report'}
-          </button>
-
-          <button
             onClick={exportExcel}
             disabled={!agentList.length}
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50 shadow-sm cursor-pointer"
@@ -268,12 +215,6 @@ export default function ReportsPage() {
           </button>
         </div>
       </div>
-
-      {reportNotice && (
-        <div className={`p-3.5 rounded-xl border text-xs font-medium ${reportNotice.startsWith('Error:') ? 'bg-rose-50 border-rose-200 text-rose-700' : 'bg-emerald-50 border-emerald-200 text-emerald-700'}`}>
-          {reportNotice}
-        </div>
-      )}
 
       {error && (
         <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">

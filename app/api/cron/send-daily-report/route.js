@@ -5,6 +5,22 @@ import { pool, query } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
+function formatDuration(seconds) {
+  const s = Number(seconds || 0);
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  return `${m}m ${s % 60}s`;
+}
+
+function formatLeadCodeSimple(id, addedDate, companyCode = 'CC', leadCode = 'LD') {
+  if (!id) return '-';
+  const d = addedDate ? new Date(addedDate) : new Date();
+  const yr = d.getFullYear();
+  const mo = String(d.getMonth() + 1).padStart(2, '0');
+  const padded = String(id).padStart(5, '0');
+  return `${companyCode}/${leadCode}/${yr}/${mo}/${padded}`;
+}
+
 function formatTimeOnly(val) {
   if (!val) return '-';
   const d = new Date(val);
@@ -162,34 +178,51 @@ async function buildColorfulExcel({ reportDate, companyName, summaryRows, callRo
   });
   totalRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'left' };
 
-  // ── Sheet 2: Calls Today ───────────────────────────────────────────────────
+  // ── Sheet 2: Calls Today (matching /calling/logs) ─────────────────────────
   const s2 = wb.addWorksheet('Calls Today', { views: [{ state: 'frozen', ySplit: 2 }] });
   s2.columns = [
-    { width: 20 },
-    { width: 26 },
-    { width: 16 },
-    { width: 13 },
-    { width: 14 },
-    { width: 14 },
-    { width: 38 },
-    { width: 14 },
+    { width: 14 }, { width: 18 }, { width: 20 }, { width: 18 }, { width: 28 },
+    { width: 17 }, { width: 13 }, { width: 14 }, { width: 12 }, { width: 35 },
   ];
-  addBannerRow(s2, `Detailed Call Logs — ${reportDate}`, 8, 'FF064E3B');
-  const h2 = s2.addRow(['Sales Person', 'Lead / Contact', 'Phone Number', 'Direction', 'Status', 'Duration (s)', 'Call Notes', 'Time']);
+  addBannerRow(s2, `Detailed Call Logs — ${reportDate}`, 10, 'FF064E3B');
+  const h2 = s2.addRow(['Time', 'Lead Code', 'Salesperson', 'Salesperson Number', 'Lead / Contact', 'Number', 'Direction', 'Status', 'Duration', 'Summary / Notes']);
   styleHeaderRow(h2, 'FF059669');
+  const twilioNumber = process.env.TWILIO_PHONE_NUMBER || '';
   callRows.forEach((c, idx) => {
+    let dir = 'OUTGOING';
+    let displayNumber = c.to_number || c.from_number || '-';
+    const storedDir = String(c.call_direction || '').toUpperCase();
+    if (storedDir === 'INBOUND' || storedDir === 'MISSED') {
+      dir = 'INCOMING';
+    } else {
+      const cleanTo = c.to_number ? String(c.to_number).replace(/\D/g, '') : '';
+      const cleanTwilio = twilioNumber.replace(/\D/g, '');
+      if ((cleanTo && cleanTwilio && cleanTo.slice(-10) === cleanTwilio.slice(-10)) || String(c.to_number).startsWith('client:')) {
+        dir = 'INCOMING';
+        displayNumber = c.from_number || '-';
+      }
+    }
+    const rawFrom = String(c.from_number || '');
+    const fromMatch = rawFrom.startsWith('client:') ? null : rawFrom.match(/(\+?\d{10,15})/);
+    const salespersonNum = (fromMatch ? fromMatch[1] : null) || c.user_mobile || '-';
+    const leadCode = String(c.source_type || '').toUpperCase() === 'LEAD' && c.source_id
+      ? formatLeadCodeSimple(c.source_id, c.lead_added_date || c.created_at)
+      : '-';
+    const leadLabel = [c.lead_name || c.contact_name, c.lead_contact_name ? `(${c.lead_contact_name})` : ''].filter(Boolean).join(' ') || '-';
     const row = s2.addRow([
-      c.user_name || 'Unknown',
-      c.lead_name || c.contact_name || '-',
-      c.to_number || c.from_number || '-',
-      c.direction || 'outbound',
-      c.status || '-',
-      Number(c.duration_seconds || 0),
-      c.call_notes || '-',
       formatTimeOnly(c.created_at),
+      leadCode,
+      c.user_name || 'Unknown',
+      salespersonNum,
+      leadLabel,
+      displayNumber,
+      dir,
+      c.status || '-',
+      formatDuration(c.duration_seconds),
+      c.call_notes || '-',
     ]);
     styleDataRow(row, idx);
-    const statusCell = row.getCell(5);
+    const statusCell = row.getCell(8);
     const st = String(c.status || '').toLowerCase();
     statusCell.alignment = { vertical: 'middle', horizontal: 'center' };
     if (st === 'completed' || st === 'answered') {
@@ -425,14 +458,13 @@ export async function POST(req) {
 
     // 4. Detailed rows for Excel sheets
     const [callRows] = await pool.query(
-      `SELECT c.to_number, c.from_number, c.direction, c.status, c.duration_seconds, c.call_notes, c.created_at,
-              u.user_name, e.name AS lead_name, ac.title AS contact_name
+      `SELECT c.*, u.user_name, u.mobile AS user_mobile, e.name AS lead_name, e.contact_person AS lead_contact_name, e.added_date AS lead_added_date, ac.title AS contact_name
        FROM call_logs c
        LEFT JOIN user_master u ON c.user_id = u.user_id
        LEFT JOIN enquiries e ON c.source_id = e.enquiry_id AND c.source_type = 'LEAD'
        LEFT JOIN ai_contacts ac ON c.source_id = ac.id AND c.source_type = 'CONTACT'
        WHERE DATE(c.created_at) = ?
-       ORDER BY c.created_at DESC`,
+       ORDER BY c.created_at DESC, c.id DESC`,
       [reportDate]
     ).catch((err) => { console.error('Daily report callRows error:', err.message); return [[]]; });
 
@@ -470,9 +502,12 @@ export async function POST(req) {
     // 6. Configure transporter (default email_account or SMTP fallback)
     const defaultAccounts = await query('SELECT * FROM email_accounts WHERE is_default = 1 LIMIT 1');
     const defaultAccount = defaultAccounts.length > 0 ? defaultAccounts[0] : null;
+    const smtpPort = parseInt(process.env.SMTP_PORT || '465', 10);
     const transporterOptions = defaultAccount
       ? {
-          service: 'gmail',
+          host: 'smtp.gmail.com',
+          port: 465,
+          secure: true,
           auth: {
             type: 'OAuth2',
             user: defaultAccount.email,
@@ -481,20 +516,20 @@ export async function POST(req) {
             refreshToken: defaultAccount.refresh_token,
             accessToken: defaultAccount.access_token,
           },
-          connectionTimeout: 10000,
-          greetingTimeout: 10000,
+          connectionTimeout: 15000,
+          greetingTimeout: 15000,
           socketTimeout: 30000,
         }
       : {
           host: process.env.SMTP_HOST || 'smtp.gmail.com',
-          port: parseInt(process.env.SMTP_PORT || '465', 10),
-          secure: process.env.SMTP_PORT === '465',
+          port: smtpPort,
+          secure: smtpPort === 465,
           auth: {
             user: process.env.SMTP_USER,
             pass: process.env.SMTP_PASS,
           },
-          connectionTimeout: 10000,
-          greetingTimeout: 10000,
+          connectionTimeout: 15000,
+          greetingTimeout: 15000,
           socketTimeout: 30000,
         };
 

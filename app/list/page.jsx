@@ -27,6 +27,8 @@ import {
   Phone,
   ArrowRight,
   Download,
+  Users,
+  Clock,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useCalling } from '@/context/CallingContext';
@@ -375,6 +377,59 @@ export default function ListPage() {
             <Plus className="w-4 h-4" />
             Add Enquiry
           </Link>
+        </div>
+      </div>
+
+      {/* 4 KPI Cards (matching System Users) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Enquiries</p>
+            <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1">{total}</p>
+            <p className="text-[11px] text-slate-400 mt-0.5">Showing {enquiries.length} on page</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-violet-50 dark:bg-violet-900/30 text-violet-600 flex items-center justify-center">
+            <Users className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pending Review</p>
+            <p className="text-2xl font-bold text-amber-600 mt-1">
+              {enquiries.filter((e) => String(e.status || '').toLowerCase() === 'pending').length}
+            </p>
+            <p className="text-[11px] text-slate-400 mt-0.5">Awaiting follow-up</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-900/30 text-amber-600 flex items-center justify-center">
+            <Clock className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Converted / Won</p>
+            <p className="text-2xl font-bold text-emerald-600 mt-1">
+              {enquiries.filter((e) => ['converted', 'won'].includes(String(e.status || '').toLowerCase())).length}
+            </p>
+            <p className="text-[11px] text-slate-400 mt-0.5">Closed successfully</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 flex items-center justify-center">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Assigned Leads</p>
+            <p className="text-2xl font-bold text-blue-600 mt-1">
+              {enquiries.filter((e) => Boolean(e.assigned_to)).length}
+            </p>
+            <p className="text-[11px] text-slate-400 mt-0.5">Active counselor ownership</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 flex items-center justify-center">
+            <UserPlus className="w-5 h-5" />
+          </div>
         </div>
       </div>
 

@@ -25,7 +25,8 @@ import {
   Mic,
   CalendarDays,
   Shield,
-  Search
+  Search,
+  Smartphone
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -78,6 +79,7 @@ const navigation = [
       { name: 'AI Lead Scraper', href: '/scrape', icon: Bot },
       { name: 'Roles & Permissions', href: '/roles', icon: Shield },
       { name: 'Email Accounts', href: '/settings/email', icon: Mail },
+      { name: 'Mobile App', href: '/mobile-app', icon: Smartphone },
     ]
   }
 ];
