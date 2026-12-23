@@ -16,6 +16,7 @@ const MIME_TYPES = {
   '.json': 'application/json',
   '.doc': 'application/msword',
   '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.apk': 'application/vnd.android.package-archive',
 };
 
 export async function GET(req, { params }) {

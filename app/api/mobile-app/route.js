@@ -3,6 +3,7 @@ import { pool } from '@/lib/db';
 import { jwtVerify } from 'jose';
 import fs from 'fs';
 import path from 'path';
+import { getBaseUploadDir } from '@/lib/upload';
 
 const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || 'your-secret-key');
 export const dynamic = 'force-dynamic';
@@ -31,12 +32,12 @@ export async function GET() {
 
     let localApkExists = false;
     try {
-      const dlDir = path.join(process.cwd(), 'public', 'downloads');
+      const dlDir = path.join(getBaseUploadDir(), 'uploads', 'mobile-app');
       if (fs.existsSync(dlDir)) {
         const files = fs.readdirSync(dlDir).filter((f) => f.toLowerCase().endsWith('.apk'));
         localApkExists = files.length > 0;
         if (!cfg.mobile_app_url && localApkExists) {
-          cfg.mobile_app_url = `/downloads/${files[0]}`;
+          cfg.mobile_app_url = `/uploads/mobile-app/${files[0]}`;
         }
       }
     } catch {}
@@ -101,12 +102,12 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Only .apk files are supported' }, { status: 400 });
     }
 
-    const dlDir = path.join(process.cwd(), 'public', 'downloads');
+    const dlDir = path.join(getBaseUploadDir(), 'uploads', 'mobile-app');
     fs.mkdirSync(dlDir, { recursive: true });
     const buffer = Buffer.from(await file.arrayBuffer());
     fs.writeFileSync(path.join(dlDir, fileName), buffer);
 
-    const downloadPath = `/downloads/${fileName}`;
+    const downloadPath = `/uploads/mobile-app/${fileName}`;
     const [existing] = await pool.query('SELECT id FROM config_setting WHERE name = ? LIMIT 1', ['mobile_app_url']);
     if (existing.length > 0) {
       await pool.query('UPDATE config_setting SET value = ? WHERE id = ?', [downloadPath, existing[0].id]);

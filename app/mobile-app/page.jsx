@@ -141,7 +141,7 @@ export default function MobileAppPage() {
             SYSTEM / MOBILE APPLICATION
           </div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
-            {companyName} Mobile App
+            Mobile App
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
             Scan the QR code with your Android phone to download and install the CRM mobile application
