@@ -40,7 +40,7 @@ export async function GET() {
           cfg.mobile_app_url = `/uploads/mobile-app/${files[0]}`;
         }
       }
-    } catch {}
+    } catch { }
 
     return NextResponse.json({
       mobile_app_url: cfg.mobile_app_url || '',

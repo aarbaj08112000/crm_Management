@@ -1,0 +1,3 @@
+ALTER TABLE user_master
+ADD COLUMN IF NOT EXISTS daily_report_enabled TINYINT(1) NOT NULL DEFAULT 0;
+

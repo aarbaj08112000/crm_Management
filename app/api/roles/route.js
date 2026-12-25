@@ -12,7 +12,9 @@ export async function GET(req) {
     
     await jwtVerify(token, JWT_SECRET);
 
-    const [roles] = await pool.query('SELECT * FROM roles ORDER BY id ASC');
+    const [roles] = await pool.query(
+      "SELECT * FROM roles WHERE LOWER(REPLACE(name, ' ', '_')) != 'super_admin' ORDER BY id ASC"
+    );
     return NextResponse.json({ roles });
   } catch (error) {
     console.error('API Error:', error);
@@ -26,7 +28,16 @@ export async function POST(req) {
     if (!token) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     
     const { payload } = await jwtVerify(token, JWT_SECRET);
-    if (payload.role !== 'admin') return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
+    let rawRole = payload.role;
+    const userId = payload?.userId || payload?.id;
+    if (userId) {
+      const [userRows] = await pool.query('SELECT role FROM user_master WHERE user_id = ? LIMIT 1', [userId]);
+      if (userRows.length > 0 && userRows[0].role) rawRole = userRows[0].role;
+    }
+    const callerRole = String(rawRole || '').toLowerCase().replace(/\s+/g, '_');
+    if (callerRole !== 'admin' && callerRole !== 'super_admin') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
+    }
 
     const { name, description } = await req.json();
 

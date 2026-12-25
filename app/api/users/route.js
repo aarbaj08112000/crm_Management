@@ -1,10 +1,36 @@
 import { NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
 import { logActivity } from '@/lib/activity';
+import { jwtVerify } from 'jose';
 
-export async function GET() {
+const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || 'your-secret-key');
+
+async function isCallerSuperAdmin(req) {
   try {
-    const [rows] = await pool.query('SELECT user_id, user_name as name, email, mobile, role, status, image, is_synced, sip_username, sip_password, calling_enabled, daily_report_enabled FROM user_master');
+    const token = req.cookies.get('token')?.value;
+    if (!token) return false;
+    const { payload } = await jwtVerify(token, JWT_SECRET);
+    let rawRole = payload?.role;
+    const userId = payload?.userId || payload?.id;
+    if (userId) {
+      const [rows] = await pool.query('SELECT role FROM user_master WHERE user_id = ? LIMIT 1', [userId]);
+      if (rows.length > 0 && rows[0].role) rawRole = rows[0].role;
+    }
+    return String(rawRole || '').toLowerCase().replace(/\s+/g, '_') === 'super_admin';
+  } catch {
+    return false;
+  }
+}
+
+export async function GET(req) {
+  try {
+    const isSuperAdmin = await isCallerSuperAdmin(req);
+    const whereClause = isSuperAdmin
+      ? ''
+      : "WHERE LOWER(REPLACE(COALESCE(role, ''), ' ', '_')) != 'super_admin'";
+    const [rows] = await pool.query(
+      `SELECT user_id, user_name as name, email, mobile, role, status, image, is_synced, sip_username, sip_password, calling_enabled, daily_report_enabled FROM user_master ${whereClause}`
+    );
     return NextResponse.json({ users: rows });
   } catch (err) {
     console.error('Fetch users error:', err);
@@ -16,6 +42,12 @@ export async function POST(req) {
   try {
     const body = await req.json();
     const { name, email, mobile, password, role, image, status, sip_username, sip_password, calling_enabled, daily_report_enabled } = body;
+    if (String(role || '').toLowerCase().replace(/\s+/g, '_') === 'super_admin') {
+      const isSuperAdmin = await isCallerSuperAdmin(req);
+      if (!isSuperAdmin) {
+        return NextResponse.json({ error: 'Only Super Admin can create a Super Admin user' }, { status: 403 });
+      }
+    }
     let roleId = null;
     if (role) {
       const [roles] = await pool.query('SELECT id FROM roles WHERE LOWER(name) = LOWER(?)', [role]);

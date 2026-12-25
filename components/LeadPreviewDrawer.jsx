@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { X, PhoneCall, MessageSquare, Mail, ArrowRight } from 'lucide-react';
+import WhatsAppIcon from '@/components/WhatsAppIcon';
 import { cn, formatLeadCode, formatDate } from '@/lib/utils';
 
 function getInitials(name = '') {
@@ -134,7 +135,7 @@ export default function LeadPreviewDrawer({
                   onClick={() => onWhatsApp(enquiry)}
                   className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-emerald-600 hover:bg-emerald-50"
                 >
-                  <MessageSquare className="w-3.5 h-3.5" /> WhatsApp
+                  <WhatsAppIcon className="w-3.5 h-3.5" /> WhatsApp
                 </button>
               )}
               {enquiry.email && onEmail && (

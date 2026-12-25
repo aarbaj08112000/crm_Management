@@ -3,21 +3,32 @@ import { OAuth2Client } from 'google-auth-library';
 import { query } from '@/lib/db';
 
 export async function GET(req) {
+  const getBaseOrigin = () => {
+    const fwdHost = req.headers.get('x-forwarded-host') || req.headers.get('host');
+    const fwdProto = req.headers.get('x-forwarded-proto') || (fwdHost && !fwdHost.startsWith('localhost') && !fwdHost.startsWith('0.0.0.0') ? 'https' : 'http');
+    if (fwdHost && !fwdHost.startsWith('0.0.0.0')) {
+      return `${fwdProto}://${fwdHost}`;
+    }
+    if (process.env.GOOGLE_REDIRECT_URI) {
+      try {
+        return new URL(process.env.GOOGLE_REDIRECT_URI).origin;
+      } catch {}
+    }
+    return new URL(req.url).origin;
+  };
+
+  const getRedirectUrl = (path, queryParams) => {
+    const urlObj = new URL(path, getBaseOrigin());
+    for (const [key, value] of Object.entries(queryParams)) {
+      urlObj.searchParams.set(key, value);
+    }
+    return urlObj;
+  };
+
   try {
     const url = new URL(req.url);
     const code = url.searchParams.get('code');
     const error = url.searchParams.get('error');
-
-    const getRedirectUrl = (path, queryParams) => {
-      const urlObj = new URL(path, req.url);
-      if (urlObj.hostname === 'localhost') {
-        urlObj.protocol = 'http:';
-      }
-      for (const [key, value] of Object.entries(queryParams)) {
-        urlObj.searchParams.set(key, value);
-      }
-      return urlObj;
-    };
 
     if (error) {
       return NextResponse.redirect(getRedirectUrl('/settings/email', { error: 'Google auth failed' }));

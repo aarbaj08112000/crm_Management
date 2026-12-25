@@ -40,7 +40,16 @@ export async function PUT(req) {
     if (!token) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     
     const { payload } = await jwtVerify(token, JWT_SECRET);
-    if (payload.role !== 'admin') return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
+    let rawRole = payload.role;
+    const userId = payload?.userId || payload?.id;
+    if (userId) {
+      const [userRows] = await pool.query('SELECT role FROM user_master WHERE user_id = ? LIMIT 1', [userId]);
+      if (userRows.length > 0 && userRows[0].role) rawRole = userRows[0].role;
+    }
+    const callerRole = String(rawRole || '').toLowerCase().replace(/\s+/g, '_');
+    if (callerRole !== 'admin' && callerRole !== 'super_admin') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
+    }
 
     const { roleId, permissions } = await req.json();
 

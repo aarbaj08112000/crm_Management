@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import {
   FileText, Plus, Trash2, Edit, Search, RefreshCcw, Loader2, MessageSquare, X, Eye
 } from 'lucide-react';
+import WhatsAppIcon from '@/components/WhatsAppIcon';
 import { useApp } from '@/context/AppContext';
 import { Card, CardContent } from '@/components/Card';
 import ConfirmModal from '@/components/ConfirmModal';
@@ -252,7 +253,7 @@ export default function WhatsAppTemplatesApiPage() {
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
-                            <MessageSquare className="w-4 h-4" />
+                            <WhatsAppIcon className="w-4 h-4" />
                           </div>
                           <div>
                             <div className="font-semibold text-slate-800">{tpl.name}</div>
@@ -464,7 +465,23 @@ export default function WhatsAppTemplatesApiPage() {
                       </div>
                     )}
                     <div className="whitespace-pre-wrap text-slate-800 text-[13.5px] leading-relaxed">
-                      {form.content || 'Template body will appear here...'}
+                      {form.content
+                        ? form.content.split(/(\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~|`[^`\n]+`)/g).map((part, i) => {
+                            if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+                              return <strong key={i} className="font-semibold text-slate-900">{part.slice(1, -1)}</strong>;
+                            }
+                            if (part.startsWith('_') && part.endsWith('_') && part.length > 2) {
+                              return <em key={i} className="italic">{part.slice(1, -1)}</em>;
+                            }
+                            if (part.startsWith('~') && part.endsWith('~') && part.length > 2) {
+                              return <span key={i} className="line-through">{part.slice(1, -1)}</span>;
+                            }
+                            if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+                              return <code key={i} className="px-1 py-0.5 bg-slate-100 rounded text-[12px] font-mono">{part.slice(1, -1)}</code>;
+                            }
+                            return part;
+                          })
+                        : 'Template body will appear here...'}
                     </div>
                     <div className="text-right text-[10px] text-slate-400 mt-1">
                       {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}

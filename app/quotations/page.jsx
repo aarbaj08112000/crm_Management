@@ -15,6 +15,7 @@ import {
   Phone,
   MessageSquare,
 } from 'lucide-react';
+import WhatsAppIcon from '@/components/WhatsAppIcon';
 import { useApp } from '@/context/AppContext';
 import { cn } from '@/lib/utils';
 import EmailModal from '@/components/EmailModal';
@@ -442,7 +443,7 @@ export default function QuotationsPage() {
                           className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50"
                           title="Send WhatsApp"
                         >
-                          <MessageSquare className="w-4 h-4" />
+                          <WhatsAppIcon className="w-4 h-4" />
                         </button>
                       )}
                       <button
@@ -967,7 +968,7 @@ export default function QuotationsPage() {
                     onClick={() => handleSendWhatsApp(previewDoc)}
                     className="px-3.5 py-2 rounded-lg border border-slate-200 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
-                    {sendingWa ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MessageSquare className="w-3.5 h-3.5" />}
+                    {sendingWa ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <WhatsAppIcon className="w-3.5 h-3.5" />}
                     Send WhatsApp
                   </button>
                 )}

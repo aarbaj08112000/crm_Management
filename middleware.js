@@ -8,7 +8,11 @@ export async function middleware(request) {
 
   if (
     pathname.startsWith('/login') ||
+    pathname.startsWith('/about') ||
+    pathname.startsWith('/privacy-policy') ||
+    pathname.startsWith('/terms') ||
     pathname.startsWith('/api/auth') ||
+    (pathname === '/api/settings' && request.method === 'GET') ||
     pathname.startsWith('/api/webhook') ||
     pathname.startsWith('/api/whatsapp-rp/webhook') ||
     pathname.startsWith('/api/cron') ||
@@ -21,10 +25,12 @@ export async function middleware(request) {
     pathname.startsWith('/api/vonage/voice') ||
     pathname.startsWith('/_next') ||
     pathname.startsWith('/uploads/templates/') ||
+    pathname.startsWith('/uploads/mobile-app/') ||
+    pathname.startsWith('/downloads/') ||
     pathname.startsWith('/socket.io') ||
     pathname.startsWith('/api/socket') ||
     pathname === '/favicon.ico' ||
-    pathname.match(/\.(png|jpe?g|gif|svg|webp|ico)$/i)
+    pathname.match(/\.(png|jpe?g|gif|svg|webp|ico|apk)$/i)
   ) {
     return NextResponse.next();
   }

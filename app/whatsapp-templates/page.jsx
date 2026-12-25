@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { FileText, Plus, Trash2, Edit, Search, RefreshCcw, Loader2, AlertTriangle, Eye, MessageSquare } from 'lucide-react';
+import WhatsAppIcon from '@/components/WhatsAppIcon';
 import { useApp } from '@/context/AppContext';
 import WhatsAppTemplateModal from '@/components/WhatsAppTemplateModal';
 import { Card, CardContent } from '@/components/Card';
@@ -178,7 +179,7 @@ export default function WhatsAppTemplatesPage() {
                 <tr>
                   <td colSpan={4} className="px-6 py-12 text-center text-slate-500">
                     <div className="flex flex-col items-center justify-center">
-                      <MessageSquare className="w-12 h-12 text-slate-200 mb-3" />
+                      <WhatsAppIcon className="w-12 h-12 text-slate-200 mb-3" />
                       <p className="font-bold text-slate-600 dark:text-slate-300">No templates found.</p>
                       <p className="text-xs text-slate-400 mt-1">Create your first WhatsApp template to save time.</p>
                     </div>
@@ -193,7 +194,7 @@ export default function WhatsAppTemplatesPage() {
                         onClick={() => handleView(template)}
                       >
                         <div className="w-8 h-8 rounded-lg bg-blue-100/50 text-blue-600 flex items-center justify-center flex-shrink-0">
-                          <MessageSquare className="w-4 h-4" />
+                          <WhatsAppIcon className="w-4 h-4" />
                         </div>
                         <div>
                           <div>{template.name}</div>

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { MessageSquare, X, Loader2, Save } from 'lucide-react';
+import WhatsAppIcon from '@/components/WhatsAppIcon';
 import { useApp } from '@/context/AppContext';
 import { formatLeadCode } from '@/lib/utils';
 import SidePanelHeader from './SidePanelHeader';
@@ -76,7 +77,7 @@ export default function WhatsAppModal({ enquiry, onClose, onSaved }) {
       <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 h-full shadow-2xl flex flex-col animate-in slide-in-from-right duration-500 ease-out z-10">
 
         <SidePanelHeader
-          icon={MessageSquare}
+          icon={WhatsAppIcon}
           title="WhatsApp Number"
           subtitle="UPDATE CONTACT INFO"
           onClose={onClose}

@@ -1,0 +1,3 @@
+ALTER TABLE enquiries
+ADD COLUMN IF NOT EXISTS lead_source VARCHAR(50) DEFAULT 'Direct';
+

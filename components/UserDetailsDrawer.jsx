@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { X, UserCircle2, Activity, ListOrdered, Mail, MessageSquare, Pencil } from 'lucide-react';
+import WhatsAppIcon from '@/components/WhatsAppIcon';
 import { cn, formatLeadCode } from '@/lib/utils';
 import { useApp } from '@/context/AppContext';
 
@@ -158,7 +159,7 @@ export default function UserDetailsDrawer({ isOpen, onClose, userId, onEdit }) {
                         if (act.module === 'Auth') { Icon = UserCircle2; color = "text-blue-500 bg-blue-50"; }
                         else if (act.module === 'Enquiry') { Icon = ListOrdered; color = "text-amber-500 bg-amber-50"; }
                         else if (act.module === 'Email') { Icon = Mail; color = "text-indigo-500 bg-indigo-50"; }
-                        else if (act.module === 'WhatsApp') { Icon = MessageSquare; color = "text-emerald-500 bg-emerald-50"; }
+                        else if (act.module === 'WhatsApp') { Icon = WhatsAppIcon; color = "text-emerald-500 bg-emerald-50"; }
 
                         return (
                           <div key={act.id} className="relative">

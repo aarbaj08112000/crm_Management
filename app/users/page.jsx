@@ -52,7 +52,8 @@ export default function UsersPage() {
   const [viewingUserId, setViewingUserId] = useState(null);
 
   const { showLoader, showToast, user: currentUser, permissions } = useApp();
-  const isAdmin = String(currentUser?.role || '').toLowerCase() === 'admin';
+  const normalizedRole = String(currentUser?.role || '').toLowerCase().replace(/\s+/g, '_');
+  const isAdmin = normalizedRole === 'admin' || normalizedRole === 'super_admin';
   const userPerm = permissions?.find((p) => p.menu_path === '/users' || p.menu_name === 'Users');
   const canAddUsers = isAdmin || (permissions?.length > 0 ? Boolean(userPerm?.can_add) : false);
   const canUpdateUsers = isAdmin || (permissions?.length > 0 ? Boolean(userPerm?.can_update) : false);

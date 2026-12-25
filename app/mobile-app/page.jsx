@@ -67,13 +67,72 @@ export default function MobileAppPage() {
 
   useEffect(() => {
     if (!resolvedDownloadUrl) return;
+    let cancelled = false;
     QRCode.toDataURL(resolvedDownloadUrl, {
-      width: 260,
+      width: 320,
       margin: 2,
+      errorCorrectionLevel: 'H',
       color: { dark: '#0f172a', light: '#ffffff' },
     })
-      .then(setQrDataUrl)
+      .then((baseQrUrl) => {
+        if (cancelled) return;
+        const canvas = document.createElement('canvas');
+        const size = 320;
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const qrImg = new Image();
+        qrImg.onload = () => {
+          if (cancelled) return;
+          ctx.drawImage(qrImg, 0, 0, size, size);
+          const logoImg = new Image();
+          logoImg.onload = () => {
+            if (cancelled) return;
+            const logoSize = Math.round(size * 0.22);
+            const pad = 6;
+            const boxSize = logoSize + pad * 2;
+            const boxX = (size - boxSize) / 2;
+            const boxY = (size - boxSize) / 2;
+            const r = 10;
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(boxX + r, boxY);
+            ctx.arcTo(boxX + boxSize, boxY, boxX + boxSize, boxY + boxSize, r);
+            ctx.arcTo(boxX + boxSize, boxY + boxSize, boxX, boxY + boxSize, r);
+            ctx.arcTo(boxX, boxY + boxSize, boxX, boxY, r);
+            ctx.arcTo(boxX, boxY, boxX + boxSize, boxY, r);
+            ctx.closePath();
+            ctx.fill();
+
+            const lx = (size - logoSize) / 2;
+            const ly = (size - logoSize) / 2;
+            const lr = 7;
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(lx + lr, ly);
+            ctx.arcTo(lx + logoSize, ly, lx + logoSize, ly + logoSize, lr);
+            ctx.arcTo(lx + logoSize, ly + logoSize, lx, ly + logoSize, lr);
+            ctx.arcTo(lx, ly + logoSize, lx, ly, lr);
+            ctx.arcTo(lx, ly, lx + logoSize, ly, lr);
+            ctx.closePath();
+            ctx.clip();
+            ctx.drawImage(logoImg, lx, ly, logoSize, logoSize);
+            ctx.restore();
+
+            setQrDataUrl(canvas.toDataURL('image/png'));
+          };
+          logoImg.onerror = () => {
+            if (!cancelled) setQrDataUrl(baseQrUrl);
+          };
+          logoImg.src = '/mobile-app-logo.png';
+        };
+        qrImg.src = baseQrUrl;
+      })
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [resolvedDownloadUrl]);
 
   const handleCopy = async () => {

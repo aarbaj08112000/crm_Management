@@ -1439,11 +1439,28 @@ export default function WhatsAppWebApiMessenger() {
                         )}
 
                         <div className="whitespace-pre-wrap text-slate-800 leading-relaxed text-[14px] px-1">
-                          {String(selectedTemplate.content || '').replace(
-                            /\{\{([a-zA-Z0-9_]+)\}\}/g,
-                            (_, key) => templateVars[key] || `{{${key}}}`
-                          )}
-                              </div>
+                          {String(selectedTemplate.content || '')
+                            .replace(
+                              /\{\{([a-zA-Z0-9_]+)\}\}/g,
+                              (_, key) => templateVars[key] || `{{${key}}}`
+                            )
+                            .split(/(\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~|`[^`\n]+`)/g)
+                            .map((part, i) => {
+                              if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+                                return <strong key={i} className="font-semibold text-slate-900">{part.slice(1, -1)}</strong>;
+                              }
+                              if (part.startsWith('_') && part.endsWith('_') && part.length > 2) {
+                                return <em key={i} className="italic">{part.slice(1, -1)}</em>;
+                              }
+                              if (part.startsWith('~') && part.endsWith('~') && part.length > 2) {
+                                return <span key={i} className="line-through">{part.slice(1, -1)}</span>;
+                              }
+                              if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+                                return <code key={i} className="px-1 py-0.5 bg-slate-100 rounded text-[12px] font-mono">{part.slice(1, -1)}</code>;
+                              }
+                              return part;
+                            })}
+                        </div>
                         <div className="text-right text-[10px] text-slate-400 mt-1 px-1">
                           {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                               </div>

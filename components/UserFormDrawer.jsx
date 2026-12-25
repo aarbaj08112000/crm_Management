@@ -6,7 +6,8 @@ import PhoneInput from 'react-phone-input-2';
 import 'react-phone-input-2/lib/style.css';
 
 export default function UserFormDrawer({ isOpen, onClose, user, onSaved }) {
-  const { showToast } = useApp();
+  const { showToast, user: currentUser } = useApp();
+  const isSuperAdmin = (currentUser?.role || '').toLowerCase().replace(/\s+/g, '_') === 'super_admin';
   const [loading, setLoading] = useState(false);
   const fileInputRef = useRef(null);
 
@@ -216,6 +217,9 @@ export default function UserFormDrawer({ isOpen, onClose, user, onSaved }) {
                     <option value="sales">Sales</option>
                     <option value="manager">Manager</option>
                     <option value="admin">Admin</option>
+                    {(isSuperAdmin || formData.role === 'super_admin') && (
+                      <option value="super_admin">Super Admin</option>
+                    )}
                   </select>
                 </div>
                 <div>

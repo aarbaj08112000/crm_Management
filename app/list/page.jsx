@@ -4,6 +4,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import * as XLSX from 'xlsx';
+import WhatsAppIcon from '@/components/WhatsAppIcon';
 import {
   Search,
   Mail,
@@ -661,7 +662,7 @@ export default function ListPage() {
                                     }}
                                     className="w-full px-3 py-2 text-left flex items-center gap-2 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-700"
                                   >
-                                    <MessageSquare className="w-3.5 h-3.5" /> WhatsApp Message
+                                    <WhatsAppIcon className="w-3.5 h-3.5" /> WhatsApp Message
                                   </button>
                                 )}
                                 {item.mobile_number && (
@@ -696,7 +697,7 @@ export default function ListPage() {
                                         }}
                                         className="w-full px-3 py-2 text-left flex items-center gap-2 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-700"
                                       >
-                                        <MessageSquare className="w-3.5 h-3.5" /> WhatsApp RP
+                                        <WhatsAppIcon className="w-3.5 h-3.5" /> WhatsApp RP
                                       </button>
                                     )}
                                   </>
@@ -794,7 +795,7 @@ export default function ListPage() {
                               className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-800 transition"
                               title="WhatsApp"
                             >
-                              <MessageSquare className="w-3.5 h-3.5" />
+                              <WhatsAppIcon className="w-3.5 h-3.5" />
                             </button>
                           </>
                         )}
@@ -1033,7 +1034,7 @@ export default function ListPage() {
                                   onClick={() => { setOpenActionId(null); redirectToWhatsAppModule(enquiry); }}
                                   className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
                                 >
-                                  <MessageSquare className="w-4 h-4" /> WhatsApp Message
+                                  <WhatsAppIcon className="w-4 h-4" /> WhatsApp Message
                                 </button>
                               )}
                               {currentUser?.calling_enabled && enquiry.mobile_number && (
@@ -1064,7 +1065,7 @@ export default function ListPage() {
                                   onClick={() => { setOpenActionId(null); setSelectedEnquiry(enquiry); setShowWaRPModal(true); }}
                                   className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-teal-700 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-900/30 hover:text-teal-700 dark:hover:text-teal-300 transition-colors font-medium"
                                 >
-                                  <MessageSquare className="w-4 h-4" /> WhatsApp Message RP
+                                  <WhatsAppIcon className="w-4 h-4" /> WhatsApp Message RP
                                 </button>
                               )}
                               <div className="border-t border-slate-50 dark:border-slate-800 my-1"></div>

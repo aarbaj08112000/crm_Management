@@ -3,6 +3,7 @@
 
 import { useState } from 'react';
 import { X, CheckCircle2, Loader2, MessageCircle, Mail, MessageSquare, Check, Bell } from 'lucide-react';
+import WhatsAppIcon from '@/components/WhatsAppIcon';
 import { useApp } from '@/context/AppContext';
 import { cn } from '@/lib/utils';
 import SidePanelHeader from './SidePanelHeader';
@@ -49,7 +50,7 @@ export default function StatusModal({ enquiry, onClose, onUpdated }) {
   const statusOptions = [
     { value: 'No', label: 'Not Sent', icon: Bell, color: 'bg-slate-100 text-slate-400' },
     { value: 'Email', label: 'Email', icon: Mail, color: 'bg-indigo-50 text-indigo-600' },
-    { value: 'WhatsApp', label: 'WhatsApp', icon: MessageCircle, color: 'bg-emerald-50 text-emerald-600' },
+    { value: 'WhatsApp', label: 'WhatsApp', icon: WhatsAppIcon, color: 'bg-emerald-50 text-emerald-600' },
     { value: 'Both', label: 'Both', icon: MessageSquare, color: 'bg-amber-50 text-amber-600' }
   ];
 

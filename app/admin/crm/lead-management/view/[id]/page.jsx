@@ -15,6 +15,7 @@ import WhatsAppModal from '@/components/WhatsAppModal';
 import UserDetailsDrawer from '@/components/UserDetailsDrawer';
 import { useCalling } from '@/context/CallingContext';
 import { ArrowLeft, Pencil, Phone, MapPin, User, MessageSquare, Mail } from 'lucide-react';
+import WhatsAppIcon from '@/components/WhatsAppIcon';
 
 function getInitials(name = '') {
   const parts = name.trim().split(/\s+/);
@@ -202,7 +203,7 @@ export default function LeadDetailsPage() {
                   onClick={() => setShowWaModal(true)}
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-emerald-600 text-xs font-semibold hover:bg-emerald-50 transition cursor-pointer"
                 >
-                  <MessageSquare className="w-3.5 h-3.5" />
+                  <WhatsAppIcon className="w-3.5 h-3.5" />
                   WhatsApp
                 </button>
               </>

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { X, MessageSquare, Send, Loader2, CheckCircle2, ExternalLink } from 'lucide-react';
+import WhatsAppIcon from '@/components/WhatsAppIcon';
 import { useRouter } from 'next/navigation';
 
 /**
@@ -122,7 +123,7 @@ export default function WhatsAppRPModal({ enquiry, currentUser, onClose, onSent 
         <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-emerald-600 to-teal-600">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center">
-              <MessageSquare className="w-5 h-5 text-white" />
+              <WhatsAppIcon className="w-5 h-5 text-white" />
             </div>
             <div>
               <h2 className="text-white font-bold text-base">WhatsApp RP</h2>

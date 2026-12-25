@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Plus, RefreshCcw, Search, Calendar, Trash2, Check, Edit2, X as CancelIcon, Info, FileText, Phone, Mail, Linkedin, MessageCircle, MessageSquare, Activity } from 'lucide-react';
+import WhatsAppIcon from '@/components/WhatsAppIcon';
 import { cn, formatDate } from '@/lib/utils';
 import AddActivityDrawer from './AddActivityDrawer';
 import ConfirmModal from '../ConfirmModal';
@@ -186,7 +187,7 @@ export default function ActivitiesTab({ lead }) {
                     if (text.includes('call')) return <Phone className="w-3 h-3 text-blue-600" />;
                     if (text.includes('email') || text.includes('mail')) return <Mail className="w-3 h-3 text-blue-600" />;
                     if (text.includes('linkedin')) return <Linkedin className="w-3 h-3 text-blue-600" />;
-                    if (text.includes('whatsapp') || text.includes('chat')) return <MessageCircle className="w-3 h-3 text-blue-600" />;
+                    if (text.includes('whatsapp') || text.includes('chat')) return <WhatsAppIcon className="w-3 h-3 text-emerald-600" />;
                     if (text.includes('message') || text.includes('feedback')) return <MessageSquare className="w-3 h-3 text-blue-600" />;
                     if (text.includes('document') || text.includes('file')) return <FileText className="w-3 h-3 text-blue-600" />;
                     return <Activity className="w-3 h-3 text-blue-600" />;

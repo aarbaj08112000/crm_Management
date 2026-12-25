@@ -29,12 +29,22 @@ export async function GET(request) {
       sip_username = user.sip_username;
       sip_password = user.sip_password;
       calling_enabled = user.calling_enabled === 1 || user.calling_enabled === true;
-      if (user.role_id) {
+      const isSuperAdmin = String(userRole || '').toLowerCase().replace(/\s+/g, '_') === 'super_admin';
+      if (isSuperAdmin) {
+        const [allMenus] = await pool.query(
+          `SELECT id AS menu_id, name AS menu_name, path AS menu_path, icon AS menu_icon, group_name AS menu_group, sequence,
+                  1 AS can_view, 1 AS can_add, 1 AS can_update, 1 AS can_delete
+           FROM menus
+           WHERE status = 'Active'
+           ORDER BY sequence ASC`
+        );
+        permissions = allMenus;
+      } else if (user.role_id) {
         const [perms] = await pool.query(
           `SELECT p.*, m.name as menu_name, m.path as menu_path, m.icon as menu_icon, m.group_name as menu_group, m.sequence
            FROM role_permissions p 
            JOIN menus m ON p.menu_id = m.id 
-           WHERE p.role_id = ? AND m.status = 'Active' ORDER BY m.sequence ASC`,
+           WHERE p.role_id = ? AND m.status = 'Active' AND COALESCE(m.show_in_role_access, 1) = 1 ORDER BY m.sequence ASC`,
           [user.role_id]
         );
         permissions = perms;

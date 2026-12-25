@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { cn } from '@/lib/utils';
+import WhatsAppIcon from '@/components/WhatsAppIcon';
 
 const ICON_MAP = {
   LayoutDashboard,
@@ -52,15 +53,15 @@ const ICON_MAP = {
 };
 
 function getModuleIcon(iconName, path = '') {
+  const p = path.toLowerCase();
+  if (p.includes('whatsapp')) return <WhatsAppIcon className="w-4 h-4" />;
   if (iconName && ICON_MAP[iconName]) {
     const Icon = ICON_MAP[iconName];
     return <Icon className="w-4 h-4" />;
   }
-  const p = path.toLowerCase();
   if (p === '/') return <LayoutDashboard className="w-4 h-4" />;
   if (p.includes('calendar')) return <CalendarDays className="w-4 h-4" />;
   if (p.includes('report')) return <BarChart3 className="w-4 h-4" />;
-  if (p.includes('whatsapp')) return <MessageSquare className="w-4 h-4" />;
   if (p.includes('email')) return <Mail className="w-4 h-4" />;
   if (p.includes('call')) return <Phone className="w-4 h-4" />;
   if (p.includes('user')) return <Users className="w-4 h-4" />;
